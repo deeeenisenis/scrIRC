@@ -1,6 +1,8 @@
-# scrIRC
+# scrIRC (simIRC)
 
 LLM models were used in this project. 
+
+By sim(ple)IRC means internal fork of earlier version of scrIRC that was rebranded back to scrIRC. Some left when this happened, but they still did their part. And no, sim(ple)IRC doesn't mean https://github.com/jhuckaby/simpleirc
 
 An IRC messenger client for Android: Kotlin, Jetpack Compose, Material You.
 Runs on phones, tablets and GoogleBook OS (adaptive layout, keyboard/mouse and
