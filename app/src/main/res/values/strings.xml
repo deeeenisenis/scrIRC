@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NOTE: Comments are in Russian and may be unclear to you. Please do not use Google Translate; instead, ask an LLM to translate them with the code context. -->
+<resources>
+    <string name="app_name" translatable="false">scrIRC</string>
+
+    <!-- Приветствие на экране-заставке (печатается по буквам) -->
+    <string name="greeting_en" translatable="false">Hello!</string>
+    <string name="greeting_ru" translatable="false">Привет!</string>
+    <string name="greeting_zh" translatable="false">你好！</string>
+    <string name="greeting_de" translatable="false">Hallo!</string>
+    <string name="greeting_ar" translatable="false">مرحبا!</string>
+
+    <!-- Выбор языка (названия языков — эндонимы) -->
+    <string name="language_ru" translatable="false">Русский</string>
+    <string name="language_en" translatable="false">English (US)</string>
+    <string name="language_zh" translatable="false">简体中文</string>
+    <string name="language_de" translatable="false">Deutsch</string>
+    <string name="language_ar" translatable="false">العربية</string>
+
+    <!-- Онбординг: общее -->
+    <string name="welcome_start_cd">Начать настройку</string>
+    <string name="onboarding_back">Назад</string>
+    <string name="onboarding_continue">Продолжить</string>
+    <string name="onboarding_skip">Пропустить</string>
+    <string name="onboarding_finish">Начать</string>
+    <string name="step_of">Шаг %1$d из %2$d</string>
+
+    <!-- Онбординг: язык -->
+    <string name="language_title">Язык интерфейса</string>
+    <string name="language_subtitle">Выберите язык scrIRC. Его можно изменить позже в настройках.</string>
+
+    <!-- Онбординг: профиль -->
+    <string name="identity_title">Как к вам обращаться?</string>
+    <string name="identity_subtitle">Ник видят другие пользователи IRC. Настоящее имя — по желанию.</string>
+    <string name="identity_nick_label">Ник</string>
+    <string name="identity_realname_label">Настоящее имя (необязательно)</string>
+    <string name="identity_nick_error">Ник не может быть пустым и содержать пробелы или запятые.</string>
+
+    <!-- Онбординг: серверы -->
+    <string name="servers_title">Какие серверы добавить?</string>
+    <string name="servers_subtitle">Выберите сети или укажите свой сервер. Порт подберётся автоматически: сначала TLS 6697, затем 6667.</string>
+    <string name="server_386_name" translatable="false">irc.386.su</string>
+    <string name="server_386_host" translatable="false">irc.386.su</string>
+    <string name="server_libera_name" translatable="false">Libera.Chat</string>
+    <string name="server_libera_host" translatable="false">irc.libera.chat</string>
+    <string name="server_oftc_name" translatable="false">OFTC</string>
+    <string name="server_oftc_host" translatable="false">irc.oftc.net</string>
+    <string name="server_rizon_name" translatable="false">Rizon</string>
+    <string name="server_rizon_host" translatable="false">irc.rizon.net</string>
+    <string name="server_custom_label">Свой сервер</string>
+    <string name="server_add">Добавить</string>
+    <string name="server_remove">Убрать</string>
+
+    <!-- Онбординг: оформление -->
+    <string name="theme_title">Оформление</string>
+    <string name="theme_subtitle">Тема и цвета Material You</string>
+    <string name="theme_system">Как в системе</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="dynamic_color">Цвета обоев (Material You)</string>
+    <string name="dynamic_color_hint">Доступно на Android 12 и новее</string>
+
+    <!-- Главный экран (заглушка до появления чатов) -->
+    <string name="home_done_title">Всё готово!</string>
+    <string name="home_done_named">Всё готово, %1$s!</string>
+    <string name="home_done_body">Экран чатов появится на следующем шаге разработки.</string>
+    <string name="home_servers_title">Добавленные серверы</string>
+    <string name="home_no_servers">Серверы пока не добавлены</string>
+    <string name="home_profile_title">Профиль</string>
+    <string name="home_nick">Ник: %1$s</string>
+
+    <!-- Мессенджер: навигация и список чатов -->
+    <string name="tab_chats">Чаты</string>
+    <string name="tab_servers">Серверы</string>
+    <string name="tab_settings">Настройки</string>
+    <string name="chats_search_hint">Поиск по чатам</string>
+    <string name="chats_empty_title">Пока нет чатов</string>
+    <string name="chats_empty_body">Нажмите «+», чтобы войти в канал или начать личный чат.</string>
+    <string name="chats_no_results">Ничего не найдено</string>
+    <string name="chat_pick_title">Выберите чат</string>
+    <string name="chat_pick_body">Откройте чат в списке слева или войдите в новый канал.</string>
+    <string name="fab_join">Войти в канал</string>
+    <string name="chat_list_menu">Меню</string>
+
+    <!-- Мессенджер: экран чата -->
+    <string name="chat_input_hint">Сообщение…</string>
+    <string name="chat_send">Отправить</string>
+    <string name="chat_send_failed">Сообщение не отправлено: нет соединения с сервером.</string>
+    <string name="chat_no_messages">Сообщений пока нет</string>
+    <string name="chat_leave">Покинуть канал</string>
+    <string name="chat_leave_title">Покинуть канал?</string>
+    <string name="chat_leave_body">%1$s будет убран из списка чатов, история сообщений удалится.</string>
+    <string name="chat_leave_confirm">Покинуть</string>
+    <string name="chat_close">Закрыть чат</string>
+    <string name="chat_close_title">Закрыть чат?</string>
+    <string name="chat_close_body">Переписка с %1$s будет удалена с этого устройства.</string>
+    <string name="chat_close_confirm">Закрыть</string>
+    <string name="chat_cmd_help">Команды: /join #канал, /me текст, /msg ник текст, /query ник, /leave</string>
+    <string name="chat_cmd_unknown">Неизвестная команда: /%1$s. Попробуйте /help.</string>
+
+    <!-- Мессенджер: вход в канал -->
+    <string name="join_title">Войти в канал</string>
+    <string name="join_channel_label">Канал или ник</string>
+    <string name="join_channel_hint">#канал или ник для личного чата</string>
+    <string name="join_server_label">Сервер</string>
+    <string name="join_private">Личный чат</string>
+    <string name="join_action">Войти</string>
+    <string name="join_error">Введите корректное название канала или ник.</string>
+    <string name="join_no_servers">Сначала добавьте сервер на вкладке «Серверы».</string>
+
+    <!-- Мессенджер: серверы -->
+    <string name="servers_add">Добавить сервер</string>
+    <string name="servers_none_title">Нет серверов</string>
+    <string name="servers_none_body">Добавьте сервер IRC, чтобы начать общаться.</string>
+    <string name="server_state_probing">Поиск порта: TLS 6697, затем 6667…</string>
+    <string name="server_state_connecting">Подключение к %1$s:%2$d…</string>
+    <string name="server_state_connected">Подключён как %1$s</string>
+    <string name="server_state_reconnecting">Переподключение через %1$d с (попытка %2$d)…</string>
+    <string name="server_state_failed">Ошибка подключения</string>
+    <string name="server_state_disconnected">Отключён</string>
+    <string name="server_reconnect">Переподключиться</string>
+    <string name="server_disconnect">Отключиться</string>
+    <string name="server_remove_action">Удалить сервер</string>
+    <string name="server_remove_title">Удалить %1$s?</string>
+    <string name="server_remove_body">Сервер будет отключён, а история его чатов удалится с этого устройства.</string>
+    <string name="server_manual_hint">Автоматически подключиться не удалось. Укажите порт и TLS вручную.</string>
+    <string name="endpoint_title">Порт и TLS</string>
+    <string name="endpoint_port_label">Порт</string>
+    <string name="endpoint_port_error">Порт должен быть от 1 до 65535</string>
+    <string name="endpoint_tls_label">Использовать TLS</string>
+    <string name="endpoint_connect">Подключиться</string>
+    <string name="probe_unknown_host">хост не найден</string>
+    <string name="probe_timeout">время ожидания истекло</string>
+    <string name="probe_refused">соединение отклонено</string>
+    <string name="probe_closed">соединение закрыто</string>
+    <string name="probe_tls">ошибка TLS</string>
+    <string name="probe_other">ошибка сети</string>
+    <string name="add_server_title">Добавить сервер</string>
+    <string name="server_host_label">Адрес сервера</string>
+    <string name="server_host_hint">irc.example.org</string>
+    <string name="server_password_label">Пароль (необязательно)</string>
+    <string name="server_password_hint">Пароль для подключения</string>
+    <string name="server_add_invalid">Введите корректный адрес сервера, например irc.example.org.</string>
+    <string name="server_exists">Этот сервер уже добавлен.</string>
+
+    <!-- Мессенджер: настройки -->
+    <string name="dialog_cancel">Отмена</string>
+    <string name="dialog_save">Сохранить</string>
+    <string name="settings_profile">Профиль</string>
+    <string name="settings_edit_profile">Изменить профиль</string>
+    <string name="settings_change">Изменить</string>
+    <string name="settings_appearance">Оформление</string>
+    <string name="settings_theme">Тема</string>
+    <string name="settings_language">Язык</string>
+    <string name="settings_connection">Соединение</string>
+    <string name="settings_encoding">Кодировка сообщений</string>
+    <string name="settings_encoding_hint">Для старых серверов с русским текстом — например, Windows-1251 (CP1251). Если вместо букв видны «�», смените кодировку.</string>
+    <string name="settings_encoding_applied">Кодировка изменена, серверы переподключаются</string>
+    <string name="encoding_utf8" translatable="false">UTF-8</string>
+    <string name="encoding_cp1251" translatable="false">Windows-1251 (CP1251)</string>
+    <string name="encoding_koi8r" translatable="false">KOI8-R</string>
+    <string name="encoding_cp866" translatable="false">CP866</string>
+    <string name="encoding_iso8859_1" translatable="false">ISO-8859-1 (Latin-1)</string>
+    <string name="settings_about">О программе</string>
+    <string name="settings_about_body">scrIRC 0.4.0 — открытый IRC-клиент. Лицензия MIT. Движок: KICL 9.0.0.</string>
+    <string name="settings_licenses">Лицензии</string>
+    <string name="settings_licenses_hint">Лицензии приложения и сторонних компонентов</string>
+    <string name="settings_open">Открыть</string>
+    <string name="licenses_app" translatable="false">scrIRC — MIT License</string>
+    <string name="licenses_third_party_title">Сторонние компоненты</string>
+    <string name="licenses_google_sans" translatable="false">Google Sans Flex — OFL 1.1</string>
+    <string name="licenses_material_icons" translatable="false">Material Icons — Apache-2.0</string>
+    <string name="licenses_kicl" translatable="false">KICL 9.0.0 — MIT + NOTICE</string>
+    <string name="licenses_close">Закрыть</string>
+    <string name="settings_saved">Сохранено</string>
+    <string name="theme_system_short">Система</string>
+    <string name="theme_light_short">Светлая</string>
+    <string name="theme_dark_short">Тёмная</string>
+
+    <!-- Фоновый сервис -->
+    <string name="notif_channel_name">Подключение к IRC</string>
+    <string name="notif_title">scrIRC работает</string>
+    <string name="notif_connected">Подключено серверов: %1$d</string>
+    <string name="notif_connecting">Подключение к серверам…</string>
+    <string name="notif_disconnected">Нет активных подключений</string>
+
+    <!-- Мульти-чат -->
+    <string name="chat_pick_second_title">Второй чат</string>
+    <string name="chat_pick_second_body">Выберите другой чат в списке слева — он откроется рядом.</string>
+
+    <!-- Авто-список каналов -->
+    <string name="join_list_loading">Загрузка списка каналов…</string>
+    <string name="join_list_error">Не удалось получить список каналов. Сервер не ответил.</string>
+    <string name="join_list_empty">На сервере нет доступных каналов.</string>
+    <string name="join_list_retry">Повторить</string>
+
+    <!-- Настройки: звук, акцент, эксперименты -->
+    <string name="settings_sound">Звук</string>
+    <string name="noisy_sounds">Noisy sounds</string>
+    <string name="noisy_sounds_hint">Make them stop!</string>
+    <string name="settings_accent">Акцентный цвет</string>
+    <string name="settings_accent_hint">Для Android 11 и когда цвета обоев выключены</string>
+    <string name="accent_blue">Синий</string>
+    <string name="accent_green">Зелёный</string>
+    <string name="accent_orange">Оранжевый</string>
+    <string name="accent_pink">Розовый</string>
+    <string name="accent_violet">Фиолетовый</string>
+    <string name="settings_auto_encoding">Авто-смена кодировки</string>
+    <string name="settings_auto_encoding_hint">Автоматически подбирать кодировку, чтобы не было кракозябр. Только для русского. (TEST)</string>
+    <string name="settings_experiments">Эксперименты (TEST)</string>
+    <string name="settings_experiments_hint">Функции ниже экспериментальные и могут работать нестабильно.</string>
+    <string name="settings_auto_join_chats">Авто-добавление чатов</string>
+    <string name="settings_auto_join_chats_hint">Показывать в окне входа все каналы сервера (/LIST). Может конфликтовать с сервером.</string>
+    <string name="settings_multi_chat">Мульти-чат</string>
+    <string name="settings_multi_chat_hint">Два чата одновременно на огромных планшетах (GoogleBook OS). Может быть неудобно.</string>
+    <string name="settings_side_chat">Последний чат сбоку</string>
+    <string name="settings_side_chat_hint">Показывать последний чат, в котором вы отправили сообщение, рядом с другими разделами. Работает вместе с мульти-чатом на широких экранах.</string>
+    <string name="settings_whitelist_toggle">Белый список серверов</string>
+    <string name="settings_whitelist_toggle_hint">Родительский контроль: подключаться можно только к серверам из списка.</string>
+    <string name="settings_whitelist">Белый список</string>
+    <string name="settings_whitelist_hint">Разрешённые адреса серверов. Остальные подключаться не будут.</string>
+    <string name="settings_whitelist_count">Адресов в списке: %1$d</string>
+    <string name="settings_whitelist_error">Введите корректный адрес сервера, например irc.example.org.</string>
+    <string name="settings_whitelist_empty">Список пуст — при включённом белом списке подключения запрещены.</string>
+    <string name="settings_done">Готово</string>
+    <string name="server_whitelist_blocked">Заблокирован белым списком</string>
+
+    <!-- Верхняя панель, меню и мониторинг серверов -->
+    <string name="tab_monitor">Мониторинг</string>
+    <string name="menu_settings">Настройка</string>
+    <string name="menu_about">О приложении</string>
+    <string name="menu_licenses">Лицензии</string>
+    <string name="about_title">О приложении</string>
+    <string name="about_version">Версия %1$s</string>
+    <string name="about_close">Закрыть</string>
+    <string name="search_close">Закрыть поиск</string>
+    <string name="monitor_title">Мониторинг серверов</string>
+    <string name="monitor_summary">Онлайн: %1$d из %2$d</string>
+    <string name="monitor_refresh">Проверить серверы</string>
+    <string name="monitor_search_hint">Поиск серверов</string>
+    <string name="monitor_search_empty">Попробуйте изменить запрос.</string>
+    <string name="monitor_checking">Проверка…</string>
+    <string name="monitor_unknown">Не проверялся</string>
+    <string name="monitor_online">Онлайн · %1$s · %2$d мс</string>
+    <string name="monitor_offline">Недоступен: %1$s</string>
+    <string name="monitor_add">Добавить</string>
+    <string name="monitor_added">Добавлен</string>
+    <string name="monitor_added_snackbar">Сервер %1$s добавлен</string>
+    <string name="category_ru">Русский</string>
+    <string name="category_en">Английский (США)</string>
+    <string name="category_ar">Арабский</string>
+    <string name="category_zh">Китайский</string>
+    <string name="category_de">Немецкий</string>
+
+    <!-- Действия с сообщениями и эмодзи -->
+    <string name="chat_emoji">Эмодзи</string>
+    <string name="chat_action_reply">Ответить</string>
+    <string name="chat_action_pin">Закрепить</string>
+    <string name="chat_action_unpin">Открепить</string>
+    <string name="chat_action_delete">Удалить у себя</string>
+    <string name="chat_delete_title">Удалить сообщение?</string>
+    <string name="chat_delete_body">Сообщение будет удалено только из вашей локальной истории. У других участников оно останется.</string>
+    <string name="chat_delete_confirm">Удалить</string>
+    <string name="chat_pinned_label">Закреплённое сообщение</string>
+    <string name="chat_pinned_count">Закреплённые сообщения: %1$d</string>
+    <string name="chat_unpin">Открепить</string>
+    <string name="chat_message_actions">Действия с сообщением</string>
+</resources>

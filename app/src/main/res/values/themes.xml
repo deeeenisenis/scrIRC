@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        The window is translucent and lets the system draw the real home
+        wallpaper behind it (reading the wallpaper image directly is blocked for
+        apps since Android 14). Opaque screens (onboarding steps, home) paint
+        their own surface background over it; only the welcome screen leaves it
+        visible and animates the system blur behind the window.
+    -->
+    <style name="Theme.ScrIrc" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowShowWallpaper">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+</resources>
