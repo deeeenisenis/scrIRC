@@ -25,6 +25,7 @@ import com.scrirc.app.irc.SoundPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Ручной контейнер зависимостей (manual DI, без Hilt/Koin).
@@ -62,6 +63,12 @@ class AppContainer(application: Application) {
     /** Управляет IRC-сессиями (подключение, переподключение, фоновый сервис). */
     val sessionManager: IrcSessionManager =
         IrcSessionManager(settingsRepository, chatRepository, appScope, soundPlayer)
+
+    init {
+        // Re-encrypt server passwords left in the legacy Base64 format. Best-effort:
+        // legacy entries stay readable if the Keystore is temporarily unavailable.
+        appScope.launch { runCatching { settingsRepository.migrateLegacyPasswords() } }
+    }
 }
 
 /**

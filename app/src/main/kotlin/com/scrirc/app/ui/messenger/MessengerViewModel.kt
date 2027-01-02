@@ -269,8 +269,8 @@ class MessengerViewModel(
      * JoinResult.Opened с каноническим именем канала; при ошибке — JoinResult.Invalid.
      */
     suspend fun joinChannel(host: String, input: String): JoinResult {
+        // sessionManager.join also opens the conversation under its lifecycle mutex.
         val resolved = sessionManager.join(host, input) ?: return JoinResult.Invalid
-        chatRepository.openConversation(host, resolved, isPrivate = false)
         val chat = ViewingChat(host, resolved)
         open(chat)
         return JoinResult.Opened(chat)
@@ -282,7 +282,7 @@ class MessengerViewModel(
      */
     suspend fun joinPrivate(host: String, input: String): JoinResult {
         val nick = sessionManager.validNick(input) ?: return JoinResult.Invalid
-        chatRepository.openConversation(host, nick, isPrivate = true)
+        sessionManager.openConversation(host, nick, isPrivate = true)
         val chat = ViewingChat(host, nick)
         open(chat)
         return JoinResult.Opened(chat)
@@ -293,7 +293,7 @@ class MessengerViewModel(
     // для скролла/фокуса; open() синхронно переключает панель просмотра.
     fun openPrivate(host: String, input: String): String? {
         val nick = sessionManager.validNick(input) ?: return null
-        viewModelScope.launch { chatRepository.openConversation(host, nick, isPrivate = true) }
+        viewModelScope.launch { sessionManager.openConversation(host, nick, isPrivate = true) }
         open(ViewingChat(host, nick))
         return nick
     }
@@ -326,8 +326,9 @@ class MessengerViewModel(
     // локальной истории); для приватного чата PART не нужен. Затем чистим Room, «последний
     // отправленный чат» и закрываем панель(и), где этот чат был открыт.
     suspend fun closeConversation(chat: ViewingChat, isPrivate: Boolean) {
-        if (!isPrivate) runCatching { sessionManager.leave(chat.server, chat.target) }
-        chatRepository.removeConversation(chat.server, chat.target)
+        // One serialized operation: leave (for channels) + delete history under the
+        // session manager's conversation mutex, so engine events cannot interleave.
+        sessionManager.closeConversation(chat.server, chat.target, isPrivate)
         settingsRepository.clearLastSentChatIf(chat.server, chat.target)
         if (sameChat(_selected.value, chat)) closePane(chat)
         if (sideViewing == null && sameChat(_secondary.value, chat)) closeSecondary()

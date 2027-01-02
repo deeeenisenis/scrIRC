@@ -121,7 +121,7 @@
     <string name="settings_encoding_hint">用于显示俄文等旧编码文本的服务器，例如 Windows-1251 (CP1251)。如果字母显示为“�”，请更改编码。</string>
     <string name="settings_encoding_applied">编码已更改，正在重新连接服务器</string>
     <string name="settings_about">关于</string>
-    <string name="settings_about_body">scrIRC 0.4.0 — 开源 IRC 客户端。MIT 许可证。引擎：KICL 9.0.0。</string>
+    <string name="settings_about_body">scrIRC 0.4.1 — 开源 IRC 客户端。MIT 许可证。引擎：KICL 9.0.0。</string>
     <string name="settings_licenses">许可证</string>
     <string name="settings_licenses_hint">应用和第三方许可证</string>
     <string name="settings_open">打开</string>

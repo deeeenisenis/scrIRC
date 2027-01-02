@@ -121,7 +121,7 @@
     <string name="settings_encoding_hint">For legacy servers with Russian text, e.g. Windows-1251 (CP1251). If you see “�” instead of letters, change the encoding.</string>
     <string name="settings_encoding_applied">Encoding changed, reconnecting servers</string>
     <string name="settings_about">About</string>
-    <string name="settings_about_body">scrIRC 0.4.0 — an open-source IRC client. MIT License. Engine: KICL 9.0.0.</string>
+    <string name="settings_about_body">scrIRC 0.4.1 — an open-source IRC client. MIT License. Engine: KICL 9.0.0.</string>
     <string name="settings_licenses">Licenses</string>
     <string name="settings_licenses_hint">App and third-party licenses</string>
     <string name="settings_open">Open</string>

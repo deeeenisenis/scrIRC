@@ -482,6 +482,49 @@ class KiclIrcCoreTest {
     }
 
     @Test
+    fun reconnectsAfterRepeatedDropsWithFreshClientEachTime(): Unit = runBlocking {
+        FakeIrcServer().use { server ->
+            val core = KiclIrcCore()
+            val log = EventLog(this, core)
+            try {
+                val result = core.connect(
+                    ServerProfile(host = "127.0.0.1", nick = "me"),
+                    Endpoint("127.0.0.1", server.port, tls = false),
+                )
+                assertTrue("connect result: $result", result is ConnectResult.Started)
+                withTimeout(10_000) { core.state.first { it is ConnectionState.Connected } }
+                log.await("first Registered") { it is IrcEvent.Registered }
+                assertEquals("#room", core.join("room"))
+                log.await("first join") { it is IrcEvent.Joined && it.channel == "#room" && it.isMe }
+
+                // First drop: reconnect after the 2 s backoff.
+                server.dropClient()
+                log.await("first loss") { it is IrcEvent.ConnectionLost && it.willReconnect }
+                log.await("second Registered", occurrence = 2, timeoutMs = 15_000) { it is IrcEvent.Registered }
+                log.await("second join", occurrence = 2, timeoutMs = 10_000) {
+                    it is IrcEvent.Joined && it.channel == "#room" && it.isMe
+                }
+                assertEquals(2, server.connections.get())
+
+                // Second consecutive drop: the retry budget resets on registration and a
+                // fresh client is dialed again (4 s backoff).
+                server.dropClient()
+                log.await("second loss", occurrence = 2, timeoutMs = 5_000) {
+                    it is IrcEvent.ConnectionLost && it.willReconnect
+                }
+                log.await("third Registered", occurrence = 3, timeoutMs = 20_000) { it is IrcEvent.Registered }
+                log.await("third join", occurrence = 3, timeoutMs = 10_000) {
+                    it is IrcEvent.Joined && it.channel == "#room" && it.isMe
+                }
+                assertEquals(3, server.connections.get())
+            } finally {
+                core.disconnect()
+                log.cancel()
+            }
+        }
+    }
+
+    @Test
     fun rejectsInvalidProfile() = runBlocking {
         val core = KiclIrcCore()
         val blankHost = core.connect(ServerProfile(host = "   ", nick = "me"))

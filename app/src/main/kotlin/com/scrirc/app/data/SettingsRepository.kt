@@ -25,9 +25,12 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.Base64
 
@@ -48,7 +51,10 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
  * атомарно и транзакционно: подписчики [settings] получат новое значение только
  * после успешного завершения записи.
  */
-class SettingsRepository(private val dataStore: DataStore<Preferences>) {
+class SettingsRepository(
+    private val dataStore: DataStore<Preferences>,
+    private val passwordCipher: PasswordCipher = AndroidKeystorePasswordCipher(),
+) {
 
     /** Основной способ создания в приложении: использует applicationContext. */
     constructor(context: Context) : this(context.applicationContext.settingsDataStore)
@@ -100,6 +106,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 whitelistHosts = prefs[WHITELIST_HOSTS].orEmpty().map { it.lowercase() }.sorted(),
             )
         }
+        // Keystore decryption is blocking; keep it off the collector's dispatcher.
+        .flowOn(Dispatchers.IO)
 
     /**
      * Сохраняет ник и настоящее имя пользователя (поле [AppSettings.nick] и
@@ -138,13 +146,19 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
      */
     suspend fun addServer(host: String, password: String?) {
         val cleanHost = host.lowercase()
+        // Keystore encryption is blocking; do it off the caller's dispatcher.
+        val encoded = if (!password.isNullOrEmpty()) {
+            withContext(Dispatchers.IO) { encodePassword(cleanHost, password) }
+        } else {
+            null
+        }
         dataStore.edit { prefs ->
             val hosts = prefs[SERVERS].orEmpty() + cleanHost
             prefs[SERVERS] = hosts
-            if (!password.isNullOrEmpty()) {
+            if (encoded != null) {
                 val entries = prefs[PASSWORDS].orEmpty()
                     .filterTo(mutableSetOf()) { !it.startsWith("$cleanHost=") }
-                entries += encodePassword(cleanHost, password)
+                entries += encoded
                 prefs[PASSWORDS] = entries
             }
         }
@@ -329,31 +343,80 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     /**
-     * Кодирует пароль сервера в строку вида `"host=base64url"`.
+     * Шифрует пароль сервера и сохраняет строку вида `"host=v1:<token>"`.
      *
-     * Используется URL-safe Base64 без паддинга (`Base64.getUrlEncoder()
-     * .withoutPadding()`) от UTF-8 байтов пароля — это лишь обратимое
-     * представление (не шифрование!), выбранное ради хранения в строковом
-     * множестве Preferences без символов '=' внутри значения.
+     * Токен — AES-GCM-шифртекст из [PasswordCipher] (ключ в Android Keystore),
+     * закодированный URL-safe Base64 без паддинга. Префикс версии отличает
+     * зашифрованные записи от устаревшего формата `"host=<base64url>"`.
      */
     private fun encodePassword(host: String, password: String): String {
-        val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(password.toByteArray(Charsets.UTF_8))
-        return "$host=$encoded"
+        val token = passwordCipher.encrypt(password.toByteArray(Charsets.UTF_8))
+        return "$host=$ENCRYPTED_PREFIX$token"
     }
 
     /**
-     * Обратное преобразование строки `"host=base64url"` в пару «хост → пароль».
-     * Битый Base64 или пустое значение дают null (запись пропускается, ошибка
-     * чтения настроек не роняет приложение).
+     * Преобразование строки `"host=<token>"` в пару «хост → пароль».
+     *
+     * Записи с префиксом [ENCRYPTED_PREFIX] расшифровываются через
+     * [PasswordCipher]. Устаревшие записи без префикса — обычный Base64url:
+     * они ещё читаются до миграции, а [migrateLegacyPasswords] перешифровывает
+     * их при первом запуске. Битые/нерасшифровываемые записи дают null.
      */
     private fun parsePassword(entry: String): Pair<String, String>? {
         val host = entry.substringBefore('=').lowercase().takeIf { it.isNotEmpty() } ?: return null
-        val encoded = entry.substringAfter('=', "")
-        if (encoded.isEmpty()) return null
-        val password = runCatching {
-            String(Base64.getUrlDecoder().decode(encoded), Charsets.UTF_8)
-        }.getOrNull() ?: return null
-        return host to password
+        val raw = entry.substringAfter('=', "")
+        if (raw.isEmpty()) return null
+        val plain = if (raw.startsWith(ENCRYPTED_PREFIX)) {
+            runCatching { passwordCipher.decrypt(raw.removePrefix(ENCRYPTED_PREFIX)) }.getOrNull()
+        } else {
+            runCatching { Base64.getUrlDecoder().decode(raw) }.getOrNull()
+        } ?: return null
+        return host to String(plain, Charsets.UTF_8)
+    }
+
+    /**
+     * Перешифровывает пароли старого формата (обратимый Base64) в AES-GCM.
+     *
+     * Вызывается один раз при старте приложения. Если Android Keystore
+     * недоступен, legacy-запись сохраняется как есть, чтобы не потерять пароль;
+     * битые и пустые записи удаляются. Повторный вызов идемпотентен.
+     */
+    suspend fun migrateLegacyPasswords() {
+        withContext(Dispatchers.IO) {
+            dataStore.edit { prefs ->
+                val current = prefs[PASSWORDS] ?: return@edit
+                var changed = false
+                val migrated = HashSet<String>(current.size)
+                for (entry in current) {
+                    val rawHost = entry.substringBefore('=')
+                    val host = rawHost.lowercase().takeIf { it.isNotEmpty() }
+                    val raw = entry.substringAfter('=', "")
+                    if (host == null || raw.isEmpty()) {
+                        changed = true
+                        continue
+                    }
+                    if (raw.startsWith(ENCRYPTED_PREFIX)) {
+                        val normalized = "$host=$raw"
+                        if (normalized != entry) changed = true
+                        migrated += normalized
+                        continue
+                    }
+                    val plain = runCatching { Base64.getUrlDecoder().decode(raw) }.getOrNull()
+                    if (plain == null) {
+                        changed = true
+                        continue
+                    }
+                    val encrypted = runCatching { ENCRYPTED_PREFIX + passwordCipher.encrypt(plain) }.getOrNull()
+                    if (encrypted == null) {
+                        migrated += entry
+                    } else {
+                        migrated += "$host=$encrypted"
+                        changed = true
+                    }
+                }
+                if (changed || migrated != current) prefs[PASSWORDS] = migrated
+            }
+        }
     }
 
     /**
@@ -366,6 +429,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
      * отдельные boolean/string ключи.
      */
     private companion object {
+        const val ENCRYPTED_PREFIX = "v1:"
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val NICK = stringPreferencesKey("nick")
         val REAL_NAME = stringPreferencesKey("real_name")

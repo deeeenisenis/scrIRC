@@ -121,7 +121,7 @@
     <string name="settings_encoding_hint">Für ältere Server mit kyrillischem Text, z. B. Windows-1251 (CP1251). Wenn statt Buchstaben „�“ erscheint, ändere die Codierung.</string>
     <string name="settings_encoding_applied">Codierung geändert, Server werden neu verbunden</string>
     <string name="settings_about">Über die App</string>
-    <string name="settings_about_body">scrIRC 0.4.0 — ein Open-Source-IRC-Client. MIT-Lizenz. Engine: KICL 9.0.0.</string>
+    <string name="settings_about_body">scrIRC 0.4.1 — ein Open-Source-IRC-Client. MIT-Lizenz. Engine: KICL 9.0.0.</string>
     <string name="settings_licenses">Lizenzen</string>
     <string name="settings_licenses_hint">App- und Drittanbieterlizenzen</string>
     <string name="settings_open">Öffnen</string>
