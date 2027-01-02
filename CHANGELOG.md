@@ -5,6 +5,47 @@ All notable changes to scrIRC. Format based on
 [Semantic Versioning](https://semver.org/). The public history starts with
 0.4.0 — the first public release.
 
+## [0.4.1] - 2027-01-02
+
+Security and robustness release. Pre-release builds may ship only the clearly
+named debug APK when release signing secrets are not configured; stable
+releases require a real release keystore.
+
+### Security
+
+- **Server passwords**: encrypted at rest with AES-256-GCM via a
+  non-exportable Android Keystore key (`PasswordCipher` /
+  `AndroidKeystorePasswordCipher`); stored tokens are `host=v1:<ciphertext>`.
+  Legacy Base64-url entries are still read and are re-encrypted at startup
+  (`migrateLegacyPasswords`); unreadable entries are skipped without breaking
+  other settings.
+- **Backups disabled**: `android:allowBackup="false"` plus
+  `data_extraction_rules.xml` / `backup_rules.xml` excluding all app data from
+  cloud backup and device-to-device transfer.
+- **Release signing**: release builds no longer fall back to the debug
+  keystore and fail fast when `RELEASE_KEYSTORE_*` is missing. The release
+  workflow refuses to publish a debug-signed APK as a stable release, verifies
+  the certificate with `apksigner`, and supports pre-release tags (`v*-*`).
+- **CharsetProxy DoS**: relayed IRC lines are capped at 16 KiB; an oversized
+  line closes the loopback connection instead of buffering without bound.
+
+### Fixed
+
+- **Reconnect consistency**: automatic reconnects after dropped connections
+  and stuck handshakes now share one fresh-client path with backoff, stale
+  timers cannot resurrect a disconnected session, and repeated drops are
+  covered by regression tests.
+- **Chat-state races**: conversation mutations from engine events, explicit
+  join/open, sending and closing are serialized by a session-manager mutex;
+  closing a chat leaves it and removes history atomically; late channel
+  messages/JOIN events cannot recreate a closed channel chat, and sending no
+  longer auto-creates channel conversations.
+
+### Changed
+
+- `versionName` 0.4.1 (`versionCode` 4); version strings in all five locales
+  and project docs updated.
+
 ## [0.4.0] - 2027-01-01
 
 First public release: an Android IRC client with a messenger-style Material You

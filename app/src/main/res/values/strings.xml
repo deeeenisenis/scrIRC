@@ -162,7 +162,7 @@
     <string name="encoding_cp866" translatable="false">CP866</string>
     <string name="encoding_iso8859_1" translatable="false">ISO-8859-1 (Latin-1)</string>
     <string name="settings_about">О программе</string>
-    <string name="settings_about_body">scrIRC 0.4.0 — открытый IRC-клиент. Лицензия MIT. Движок: KICL 9.0.0.</string>
+    <string name="settings_about_body">scrIRC 0.4.1 — открытый IRC-клиент. Лицензия MIT. Движок: KICL 9.0.0.</string>
     <string name="settings_licenses">Лицензии</string>
     <string name="settings_licenses_hint">Лицензии приложения и сторонних компонентов</string>
     <string name="settings_open">Открыть</string>

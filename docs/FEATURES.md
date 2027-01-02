@@ -1,4 +1,4 @@
-# scrIRC 0.4.0 — Screens and panels: what the UI consists of
+# scrIRC 0.4.1 — Screens and panels: what the UI consists of
 
 This document is for people who see a screen but do not know where it lives in
 the code: "I don't like this panel" → here is what it is made of and which
@@ -187,7 +187,7 @@ from the hamburger menu as a separate page with a Back button (not a tab).
 
 ### 7.2. Dialogs
 - **About** (`MessengerScreen.kt` → `AboutDialog`) shows
-  `BuildConfig.VERSION_NAME` (currently `0.4.0`) and the description from
+  `BuildConfig.VERSION_NAME` (currently `0.4.1`) and the description from
   `settings_about_body`.
 - **Licenses** (`ui/messenger/LicensesDialog.kt` → `LicensesDialog`,
   `LicenseTextDialog`, `licenseEntries`) reads texts from

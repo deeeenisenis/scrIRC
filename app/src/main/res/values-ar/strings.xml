@@ -121,7 +121,7 @@
     <string name="settings_encoding_hint">للخوادم القديمة التي تستخدم نصوصًا روسية مثل Windows-1251 (CP1251). إذا ظهرت «�» بدل الحروف فغيّر الترميز.</string>
     <string name="settings_encoding_applied">تم تغيير الترميز، وتتم إعادة اتصال الخوادم</string>
     <string name="settings_about">حول</string>
-    <string name="settings_about_body">scrIRC 0.4.0 — عميل IRC مفتوح المصدر. رخصة MIT. المحرك: KICL 9.0.0.</string>
+    <string name="settings_about_body">scrIRC 0.4.1 — عميل IRC مفتوح المصدر. رخصة MIT. المحرك: KICL 9.0.0.</string>
     <string name="settings_licenses">التراخيص</string>
     <string name="settings_licenses_hint">تراخيص التطبيق والأطراف الثالثة</string>
     <string name="settings_open">فتح</string>

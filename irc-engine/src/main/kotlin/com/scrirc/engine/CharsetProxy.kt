@@ -51,6 +51,7 @@ internal class CharsetProxy(
     private val endpoint: Endpoint,
     private val charset: Charset,
     private val autoDetect: Boolean = false,
+    private val maxLineBytes: Int = MAX_LINE_BYTES,
 ) : Closeable {
     private val serverSocket = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
 
@@ -110,7 +111,11 @@ internal class CharsetProxy(
         pumpServerToClient(upstream, client)
     }
 
-    /** Reads one CRLF/LF-terminated line as raw bytes, stripping the line ending. */
+    /**
+     * Reads one CRLF/LF-terminated line as raw bytes, stripping the line ending.
+     * Lines longer than [maxLineBytes] are rejected with [IOException] so a
+     * misbehaving or malicious peer cannot grow the buffer without bound.
+     */
     private fun readLineBytes(input: InputStream): ByteArray? {
         val buffer = ByteArrayOutputStream()
         var sawAny = false
@@ -122,6 +127,9 @@ internal class CharsetProxy(
             }
             sawAny = true
             if (b == '\n'.code) break
+            if (buffer.size() >= maxLineBytes) {
+                throw IOException("IRC line exceeds $maxLineBytes bytes")
+            }
             buffer.write(b)
         }
         val bytes = buffer.toByteArray()
@@ -227,6 +235,9 @@ internal class CharsetProxy(
 
     private companion object {
         const val CONNECT_TIMEOUT_MS = 8_000
+
+        /** Upper bound for one IRC line; much higher than RFC 1459's 512, well below OOM. */
+        const val MAX_LINE_BYTES = 16 * 1024
         val CRLF = byteArrayOf('\r'.code.toByte(), '\n'.code.toByte())
     }
 }

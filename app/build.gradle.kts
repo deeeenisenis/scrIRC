@@ -1,3 +1,4 @@
+import org.gradle.api.GradleException
 import java.io.File
 
 plugins {
@@ -27,8 +28,8 @@ android {
         applicationId = "com.scrirc.app"
         minSdk = 30
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.4.0"
+        versionCode = 4
+        versionName = "0.4.1"
     }
 
     signingConfigs {
@@ -44,10 +45,10 @@ android {
 
     buildTypes {
         release {
-            // Use the release keystore when provided (RELEASE_KEYSTORE_* env/secrets);
-            // otherwise fall back to debug signing so CI artifacts stay installable.
+            // Only ever signed with the real release keystore (RELEASE_KEYSTORE_* env/secrets).
+            // No debug fallback: publishing a debug-signed APK as a release destroys trust
+            // in the signing identity and breaks update paths.
             signingConfig = signingConfigs.findByName("release")
-                ?: signingConfigs.getByName("debug")
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -74,6 +75,22 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             excludes += "/META-INF/INDEX.LIST"
             excludes += "/META-INF/io.netty.versions.properties"
+        }
+    }
+}
+
+// Fail loudly if a release artifact is requested without release signing configured,
+// instead of producing an unsigned or debug-signed APK.
+if (!hasReleaseSigning) {
+    tasks.configureEach {
+        if (name == "packageRelease" || name == "assembleRelease" || name == "bundleRelease") {
+            doFirst {
+                throw GradleException(
+                    "Release signing is not configured. Set RELEASE_KEYSTORE_PATH, " +
+                        "RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS and RELEASE_KEY_PASSWORD. " +
+                        "Debug builds (assembleDebug) do not need them.",
+                )
+            }
         }
     }
 }

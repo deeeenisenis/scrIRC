@@ -82,11 +82,12 @@ import java.util.concurrent.atomic.AtomicInteger
  *    registration errors (bad password / banned) and on [disconnect].
  *
  * Русское описание реализации: один экземпляр [KiclIrcCore] — одна сессия
- * одного сервера. KICL-клиент пересоздаётся при «зависшем» рукопожатии, а при
- * обычном обрыве переподключается с backoff (2 с * 2^(attempt-1), максимум
- * 5 минут, не более 12 попыток). Для учёта «поколений» используются [generation]
- * и [lossHandledGeneration], чтобы устаревшие таймеры/события не влияли на
- * новое соединение.
+ * одного сервера. На каждую попытку переподключения (обычный обрыв или
+ * «зависшее» рукопожатие) создаётся новый KICL-клиент с backoff
+ * (2 с * 2^(attempt-1), максимум 5 минут, не более 12 попыток): так клиент
+ * не зависит от возможности KICL переиспользовать объект после обрыва.
+ * Для учёта «поколений» используются [generation] и [lossHandledGeneration],
+ * чтобы устаревшие таймеры/события не влияли на новое соединение.
  *
  * @param dialTimeoutMs таймаут TCP/TLS-подключения (по умолчанию 15 с).
  * @param registrationTimeoutMs таймаут регистрации после установки TCP (20 с).
@@ -119,6 +120,9 @@ class KiclIrcCore(
     // Множество каналов, по которым JOIN уже отправлен в текущем соединении;
     // очищается при установке нового соединения и защищает от дублей JOIN.
     private val activeJoins = HashSet<String>()
+
+    /** Channels we just left on this connection; avoids consulting KICL's stale channel cache. */
+    private val partedChannels = HashSet<String>()
 
     // Текущее «поколение» клиента/прокси/профиля/эндпоинта. Все поля volatile,
     // т.к. читаются из потоков KICL/планировщика/coroutines без общего lock.
@@ -195,10 +199,26 @@ class KiclIrcCore(
         endpoint: Endpoint?,
         preserveAttempts: Boolean,
     ): ConnectResult = connectMutex.withLock {
+        connectInternalLocked(profile, endpoint, preserveAttempts, skipProbe = false)
+    }
+
+    /**
+     * Body of a connect attempt; the caller must hold [connectMutex].
+     *
+     * [skipProbe] is used by automatic reconnects: the previous endpoint is
+     * already known, so dial it directly and let KICL's connection events
+     * drive the retry/backoff loop instead of re-running endpoint probing.
+     */
+    private suspend fun connectInternalLocked(
+        profile: ServerProfile,
+        endpoint: Endpoint?,
+        preserveAttempts: Boolean,
+        skipProbe: Boolean,
+    ): ConnectResult {
         val host = normalizeHost(profile.host)
-            ?: return@withLock fail("empty host")
+            ?: return fail("empty host")
         val nick = IrcNames.sanitizeNick(profile.nick)
-            ?: return@withLock fail("invalid nick")
+            ?: return fail("invalid nick")
         val clean = profile.copy(
             host = host,
             nick = nick,
@@ -211,17 +231,21 @@ class KiclIrcCore(
 
         val attempts = mutableListOf<ProbeAttempt>()
         var chosen: Endpoint? = null
-        for (candidate in EndpointProbe.candidates(host, endpoint)) {
-            val failure = withContext(Dispatchers.IO) { EndpointProbe.probe(candidate) }
-            if (failure == null) {
-                chosen = candidate
-                break
+        if (skipProbe && endpoint != null) {
+            chosen = endpoint
+        } else {
+            for (candidate in EndpointProbe.candidates(host, endpoint)) {
+                val failure = withContext(Dispatchers.IO) { EndpointProbe.probe(candidate) }
+                if (failure == null) {
+                    chosen = candidate
+                    break
+                }
+                attempts += failure
             }
-            attempts += failure
         }
         if (chosen == null) {
             _state.value = ConnectionState.Failed(attempts = attempts, detail = null, needsEndpoint = true)
-            return@withLock ConnectResult.NeedsManualEndpoint(attempts)
+            return ConnectResult.NeedsManualEndpoint(attempts)
         }
 
         val target = chosen
@@ -235,7 +259,7 @@ class KiclIrcCore(
             proxy = try {
                 CharsetProxy(target, clean.charset, autoDetect = clean.autoEncoding)
             } catch (e: Exception) {
-                return@withLock fail(describe(e) ?: "charset relay failed")
+                return fail(describe(e) ?: "charset relay failed")
             }
             clientHost = "127.0.0.1"
             clientPort = proxy.localPort
@@ -268,7 +292,7 @@ class KiclIrcCore(
             }
         } catch (e: Exception) {
             proxy?.close()
-            return@withLock fail(describe(e) ?: "client creation failed")
+            return fail(describe(e) ?: "client creation failed")
         }
 
         reconnectAllowed = true
@@ -280,7 +304,10 @@ class KiclIrcCore(
             motdFinished = false
             registeredForConnection = false
         }
-        synchronized(stateLock) { activeJoins.clear() }
+        synchronized(stateLock) {
+            activeJoins.clear()
+            partedChannels.clear()
+        }
 
         currentProfile = clean
         currentClient = client
@@ -301,9 +328,9 @@ class KiclIrcCore(
                 currentProxy = null
             }
             proxy?.close()
-            return@withLock fail(describe(startError) ?: "connect failed")
+            return fail(describe(startError) ?: "connect failed")
         }
-        ConnectResult.Started(target)
+        return ConnectResult.Started(target)
     }
 
     private fun fail(detail: String): ConnectResult {
@@ -324,6 +351,7 @@ class KiclIrcCore(
 
         val key = resolved.lowercase()
         val canonical = synchronized(stateLock) {
+            partedChannels.remove(key)
             desiredChannels.getOrPut(key) { resolved }
         }
         if (owner != null && _state.value is ConnectionState.Connected) sendJoin(owner, canonical)
@@ -357,8 +385,11 @@ class KiclIrcCore(
         if (canonical == null) {
             // Not in our desired set: maybe KICL joined it on its own (e.g. auto-join).
             if (owner == null) return false
-            val tracked = candidates.firstOrNull { runCatching { owner.getChannel(it).isPresent() }.getOrDefault(false) }
-                ?: return false
+            val recentlyParted = synchronized(stateLock) { partedChannels.toSet() }
+            val tracked = candidates.firstOrNull {
+                it.lowercase() !in recentlyParted &&
+                    runCatching { owner.getChannel(it).isPresent() }.getOrDefault(false)
+            } ?: return false
             wasActive = true
             canonical = tracked
         }
@@ -432,6 +463,7 @@ class KiclIrcCore(
 
     override suspend fun disconnect() {
         connectMutex.withLock {
+            reconnectAllowed = false
             stopCurrentClient()
             _state.value = ConnectionState.Disconnected
         }
@@ -494,18 +526,52 @@ class KiclIrcCore(
         scheduleFreshReconnect(delay)
     }
 
-    /** Re-dials with a brand-new KICL client (used after a stuck handshake). */
-    private fun scheduleFreshReconnect(delayMs: Long) {
+    /**
+     * Re-dials with a brand-new KICL client after the backoff delay. Used for
+     * every automatic reconnect (both dropped connections and stuck handshakes):
+     * the old client is shut down and never reused, so reconnect behaviour does
+     * not depend on KICL's internal client lifecycle after a disconnect.
+     */
+    private fun scheduleFreshReconnect(
+        delayMs: Long,
+        profile: ServerProfile? = currentProfile,
+        endpoint: Endpoint? = currentEndpoint,
+    ) {
         cancelPendingReconnect()
+        // The token is invalidated by stopCurrentClient() (explicit disconnect,
+        // manual reconnect or a newer attempt), so a stale timer/thread can never
+        // resurrect a connection the user already closed.
+        val token = generation.get()
         pendingReconnect = scheduler.schedule({
             if (!reconnectAllowed) return@schedule
             pendingReconnect = null
-            if (currentClient == null) return@schedule
-            val profile = currentProfile ?: return@schedule
-            val endpoint = currentEndpoint
             Thread({
                 runCatching {
-                    kotlinx.coroutines.runBlocking { connectInternal(profile, endpoint, preserveAttempts = true) }
+                    kotlinx.coroutines.runBlocking {
+                        connectMutex.withLock {
+                            if (!reconnectAllowed || generation.get() != token) return@withLock
+                            val targetProfile = profile ?: return@withLock
+                            val result = connectInternalLocked(
+                                targetProfile,
+                                endpoint,
+                                preserveAttempts = true,
+                                skipProbe = true,
+                            )
+                            if (result is ConnectResult.Failed && reconnectAllowed) {
+                                // A synchronous dial failure: keep the backoff loop alive.
+                                val nextAttempt = reconnectAttempt.incrementAndGet()
+                                if (nextAttempt > MAX_AUTO_RECONNECT_ATTEMPTS) {
+                                    _state.value = ConnectionState.Failed(detail = result.detail, needsEndpoint = false)
+                                    reportTerminalLoss(result.detail)
+                                } else {
+                                    val nextDelay = backoffMillis(nextAttempt)
+                                    _state.value = ConnectionState.Reconnecting(nextAttempt, nextDelay, result.detail)
+                                    emit(IrcEvent.ConnectionLost(result.detail, willReconnect = true))
+                                    scheduleFreshReconnect(nextDelay, targetProfile, endpoint)
+                                }
+                            }
+                        }
+                    }
                 }
             }, "scrirc-redial").apply { isDaemon = true }.start()
         }, delayMs, TimeUnit.MILLISECONDS)
@@ -529,32 +595,6 @@ class KiclIrcCore(
         pendingReconnect = null
     }
 
-    private fun scheduleReconnect(owner: Client, delayMs: Long) {
-        cancelPendingReconnect()
-        pendingReconnect = scheduler.schedule({
-            if (currentClient !== owner || !reconnectAllowed) return@schedule
-            pendingReconnect = null
-            val endpoint = currentEndpoint
-            if (endpoint != null) _state.value = ConnectionState.Connecting(endpoint)
-            val gen = generation.incrementAndGet()
-            lastTransportError = null
-            armWatchdog(owner, gen, dialTimeoutMs)
-            // A failure here fires ClientConnectionFailedEvent, which schedules the next attempt.
-            val error = runCatching { owner.connect() }.exceptionOrNull()
-            if (error != null) {
-                cancelWatchdog()
-                lossHandledGeneration = gen
-                val detail = describe(error) ?: "connect failed"
-                val attempt = reconnectAttempt.incrementAndGet()
-                val nextDelay = backoffMillis(attempt)
-                _state.value = ConnectionState.Reconnecting(attempt, nextDelay, detail)
-                emit(IrcEvent.ConnectionLost(detail, willReconnect = true))
-                runCatching { owner.shutdown("reconnect failed") }
-                scheduleFreshReconnect(nextDelay)
-            }
-        }, delayMs, TimeUnit.MILLISECONDS)
-    }
-
     // ------------------------------------------------------------ event sinks
 
     internal fun onEstablished(owner: Client) {
@@ -569,7 +609,10 @@ class KiclIrcCore(
             motdFinished = false
             registeredForConnection = false
         }
-        synchronized(stateLock) { activeJoins.clear() }
+        synchronized(stateLock) {
+            activeJoins.clear()
+            partedChannels.clear()
+        }
         val endpoint = currentEndpoint ?: return
         if (_state.value !is ConnectionState.Connected) {
             _state.value = ConnectionState.Connecting(endpoint)
@@ -709,6 +752,7 @@ class KiclIrcCore(
                 val key = channel.lowercase()
                 desiredChannels.putIfAbsent(key, channel)
                 activeJoins.add(key)
+                partedChannels.remove(key)
             }
         }
         emit(IrcEvent.Joined(channel, nick, me, timestamp(event)))
@@ -718,7 +762,10 @@ class KiclIrcCore(
         val channel = event.channel.name
         val nick = event.actor.nick
         val me = isMe(nick)
-        if (me) removeDesired(channel)
+        if (me) {
+            removeDesired(channel)
+            synchronized(stateLock) { partedChannels.add(channel.lowercase()) }
+        }
         emit(IrcEvent.Parted(channel, nick, event.message, me, timestamp(event)))
     }
 
@@ -726,7 +773,10 @@ class KiclIrcCore(
         val channel = event.channel.name
         val targetNick = event.target.nick
         val me = isMe(targetNick)
-        if (me) removeDesired(channel)
+        if (me) {
+            removeDesired(channel)
+            synchronized(stateLock) { partedChannels.add(channel.lowercase()) }
+        }
         emit(
             IrcEvent.Kicked(
                 channel = channel,
@@ -952,7 +1002,8 @@ class KiclIrcCore(
         val delay = backoffMillis(attempt)
         _state.value = ConnectionState.Reconnecting(attempt, delay, detail)
         emit(IrcEvent.ConnectionLost(closedReason, willReconnect = true))
-        scheduleReconnect(owner, delay)
+        // Reconnect with a fresh KICL client, exactly like the watchdog path.
+        scheduleFreshReconnect(delay)
     }
 
     // ----------------------------------------------------------------- helpers

@@ -39,6 +39,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -120,6 +122,30 @@ class IrcSessionManager(
     // Защита от повторного запуска сбора настроек (start() вызывается из сервиса).
     private var started = false
 
+    // Сериализует изменения состава чатов: обработчик событий движка (Joined/Parted/
+    // Message/...) и действия UI (join/close/open) не должны перемежаться — иначе
+    // запоздавшее событие может пересоздать только что удалённый чат.
+    private val conversationMutex = Mutex()
+
+    // Каналы/диалоги, которые пользователь явно закрыл в этой сессии. Запоздавшие
+    // Joined/Parted-события по ним не должны возвращать чат в список. Доступ — только
+    // под conversationMutex.
+    private val closedConversations = HashSet<String>()
+
+    private fun conversationKey(host: String, target: String): String =
+        "${host.lowercase()}\u0000${target.lowercase()}"
+
+    private fun markConversationClosed(host: String, target: String) {
+        closedConversations += conversationKey(host, target)
+    }
+
+    private fun markConversationOpen(host: String, target: String) {
+        closedConversations -= conversationKey(host, target)
+    }
+
+    private fun isConversationClosed(host: String, target: String): Boolean =
+        conversationKey(host, target) in closedConversations
+
     /** Starts observing persisted settings. Idempotent. */
     // Запускает корутину сбора SettingsRepository.settings → onSettings.
     // Повторные вызовы игнорируются благодаря флагу started.
@@ -167,7 +193,7 @@ class IrcSessionManager(
                 // The server was removed from settings: forget its chats and history as well.
                 // A host blocked only by the whitelist keeps its history.
                 if (settings.onboardingCompleted && host !in settings.servers) {
-                    chatRepository.deleteServerData(host)
+                    conversationMutex.withLock { chatRepository.deleteServerData(host) }
                 }
             }
         }
@@ -327,142 +353,152 @@ class IrcSessionManager(
         val host = session.host
         val settings = settingsState.value ?: return
         val me = myNick(host, settings)
-        when (event) {
-            // Успешная регистрация: сервер сообщил итоговый ник. Очищаем ошибки
-            // пробинга и пере-входим в каналы, которые оставались открытыми.
-            is IrcEvent.Registered -> {
-                _nicks.update { it + (host to event.nick) }
-                _probeProblems.update { it - host }
-                // Re-join channels that were open before a restart (after a reconnect
-                // the engine already re-sends JOIN for every desired channel itself).
-                for (channel in chatRepository.joinedChannels(host)) {
-                    session.core.join(channel.target)
+        conversationMutex.withLock {
+            when (event) {
+                // Успешная регистрация: сервер сообщил итоговый ник. Очищаем ошибки
+                // пробинга и пере-входим в каналы, которые оставались открытыми.
+                is IrcEvent.Registered -> {
+                    _nicks.update { it + (host to event.nick) }
+                    _probeProblems.update { it - host }
+                    // Re-join channels that were open before a restart (after a reconnect
+                    // the engine already re-sends JOIN for every desired channel itself).
+                    for (channel in chatRepository.joinedChannels(host)) {
+                        session.core.join(channel.target)
+                    }
                 }
-            }
 
-            // Входящее сообщение канала или приватный PRIVMSG/ACTION.
-            is IrcEvent.Message -> {
-                val private = event.isPrivate
-                val own = event.sender.equals(me, ignoreCase = true)
-                // Our own messages (private and channel, servers with or without echo-message)
-                // are recorded optimistically in send().
-                // Поэтому собственный «эхо» от сервера отбрасываем, чтобы не дублировать
-                // строку и не играть звук на своё сообщение.
-                if (own) return
-                if (!own) {
-                    // Разные сигналы для приватных и канальных сообщений; при
-                    // включённом noisySounds громкость постепенно снижается.
-                    soundPlayer.play(
-                        cue = if (private) SoundPlayer.Cue.PRIVATE_MESSAGE else SoundPlayer.Cue.CHANNEL_MESSAGE,
-                        attenuate = settings.noisySounds,
+                // Входящее сообщение канала или приватный PRIVMSG/ACTION.
+                is IrcEvent.Message -> {
+                    val private = event.isPrivate
+                    val own = event.sender.equals(me, ignoreCase = true)
+                    // Our own messages (private and channel, servers with or without echo-message)
+                    // are recorded optimistically in send().
+                    // Поэтому собственный «эхо» от сервера отбрасываем, чтобы не дублировать
+                    // строку и не играть звук на своё сообщение.
+                    if (own) return
+                    if (!own) {
+                        // Разные сигналы для приватных и канальных сообщений; при
+                        // включённом noisySounds громкость постепенно снижается.
+                        soundPlayer.play(
+                            cue = if (private) SoundPlayer.Cue.PRIVATE_MESSAGE else SoundPlayer.Cue.CHANNEL_MESSAGE,
+                            attenuate = settings.noisySounds,
+                        )
+                    }
+                    val kind = if (event.isAction) MessageKind.ACTION else MessageKind.TEXT
+                    chatRepository.recordMessage(
+                        server = host,
+                        target = event.target,
+                        sender = event.sender,
+                        text = ScrircEmoji.decode(event.text),
+                        kind = kind,
+                        isPrivate = private,
+                        timestamp = event.timestamp,
+                        // Непрочитанным считаем только чужое сообщение не в открытом чате.
+                        markUnread = !own && !isViewing(host, event.target),
+                        // A late channel message must not resurrect a chat the user already closed;
+                        // channels are created only by an explicit join / server JOIN confirmation.
+                        createIfMissing = private,
                     )
                 }
-                val kind = if (event.isAction) MessageKind.ACTION else MessageKind.TEXT
-                chatRepository.recordMessage(
-                    server = host,
-                    target = event.target,
-                    sender = event.sender,
-                    text = ScrircEmoji.decode(event.text),
-                    kind = kind,
-                    isPrivate = private,
-                    timestamp = event.timestamp,
-                    // Непрочитанным считаем только чужое сообщение не в открытом чате.
-                    markUnread = !own && !isViewing(host, event.target),
-                )
+
+                // Мы вошли в канал (или создали приватный чат при входящем сообщении):
+                // открываем/поднимаем беседу в списке. Запоздавший JOIN по уже закрытому
+                // пользователем каналу игнорируется.
+                is IrcEvent.Joined -> if (event.isMe) {
+                    if (!isConversationClosed(host, event.channel)) {
+                        chatRepository.openConversation(host, event.channel, isPrivate = false)
+                    }
+                }
+
+                // Мы сами вышли из канала: удаляем чат с историей и просим UI закрыть
+                // его, если он открыт.
+                is IrcEvent.Parted -> if (event.isMe) {
+                    markConversationClosed(host, event.channel)
+                    chatRepository.removeConversation(host, event.channel)
+                    notifyClosed(host, event.channel)
+                }
+
+                // Нас кикнули из канала — то же поведение, что и при добровольном выходе.
+                is IrcEvent.Kicked -> if (event.isMe) {
+                    markConversationClosed(host, event.channel)
+                    chatRepository.removeConversation(host, event.channel)
+                    notifyClosed(host, event.channel)
+                }
+
+                // Смена темы канала: эмодзи-теги декодируются, пустая тема → null.
+                is IrcEvent.TopicChanged -> chatRepository.setTopic(host, event.channel, ScrircEmoji.decode(event.topic))
+
+                // Сервер принял смену ника — обновляем наш текущий ник для хоста.
+                is IrcEvent.NickChanged -> if (event.isMe) _nicks.update { it + (host to event.newNick) }
+
+                // Сервер отклонил смену ника — фиксируем фактический (прежний/новый) ник.
+                is IrcEvent.NickRejected -> _nicks.update { it + (host to event.newNick) }
+
+                // NOTICE: серверные NOTICE (от самого сервера) не сохраняем, чтобы не
+                // засорять чаты служебным мусором. NOTICE в канал сохраняется только
+                // для уже существующего чата (createIfMissing = !isChannel), а личные
+                // NOTICE могут создать приватный диалог.
+                is IrcEvent.Notice -> {
+                    val target = event.target ?: return
+                    if (event.isServer) return
+                    val isChannel = looksLikeChannel(target)
+                    val own = event.sender.equals(me, ignoreCase = true)
+                    chatRepository.recordMessage(
+                        server = host,
+                        target = target,
+                        sender = event.sender,
+                        text = ScrircEmoji.decode(event.text),
+                        kind = MessageKind.NOTICE,
+                        isPrivate = !isChannel,
+                        timestamp = event.timestamp,
+                        markUnread = !own && !isViewing(host, target),
+                        createIfMissing = !isChannel,
+                    )
+                }
+
+                // Ошибка/числовой ответ сервера (например, «нет такого канала»).
+                is IrcEvent.ServerError -> {
+                    // Errors about our own nick (unknown command etc.) are shown in the open chat;
+                    // errors about a recipient/channel land in that conversation.
+                    val viewing = _viewing.value?.takeIf { it.server == host }?.target
+                    // Цель ошибки: явная цель (если это не наш собственный ник),
+                    // иначе — открытый сейчас чат; если нет ни того, ни другого — игнор.
+                    val rawTarget = event.target?.takeIf { it.isNotBlank() && !it.equals(me, ignoreCase = true) }
+                    val target = rawTarget ?: viewing ?: return
+                    chatRepository.recordMessage(
+                        server = host,
+                        target = target,
+                        sender = "",
+                        text = event.message,
+                        kind = MessageKind.NOTICE,
+                        isPrivate = !looksLikeChannel(target),
+                        timestamp = event.timestamp,
+                        // Если ошибка относится к открытому чату, не помечаем непрочитанным.
+                        markUnread = target != viewing,
+                        createIfMissing = false,
+                    )
+                }
+
+                // Не удалось войти в канал: пишем причину как NOTICE в существующий
+                // (или созданный) чат без накрутки непрочитанных, затем удаляем чат,
+                // если он остался пустым (команда JOIN отклонена сервером).
+                is IrcEvent.JoinFailed -> {
+                    chatRepository.recordMessage(
+                        server = host,
+                        target = event.channel,
+                        sender = "",
+                        text = event.reason,
+                        kind = MessageKind.NOTICE,
+                        isPrivate = false,
+                        timestamp = event.timestamp,
+                        markUnread = !isViewing(host, event.channel),
+                        createIfMissing = false,
+                    )
+                    chatRepository.removeIfEmpty(host, event.channel)
+                }
+
+                else -> Unit
             }
-
-            // Мы вошли в канал (или создали приватный чат при входящем сообщении):
-            // открываем/поднимаем беседу в списке.
-            is IrcEvent.Joined -> if (event.isMe) {
-                chatRepository.openConversation(host, event.channel, isPrivate = false)
-            }
-
-            // Мы сами вышли из канала: удаляем чат с историей и просим UI закрыть
-            // его, если он открыт.
-            is IrcEvent.Parted -> if (event.isMe) {
-                chatRepository.removeConversation(host, event.channel)
-                notifyClosed(host, event.channel)
-            }
-
-            // Нас кикнули из канала — то же поведение, что и при добровольном выходе.
-            is IrcEvent.Kicked -> if (event.isMe) {
-                chatRepository.removeConversation(host, event.channel)
-                notifyClosed(host, event.channel)
-            }
-
-            // Смена темы канала: эмодзи-теги декодируются, пустая тема → null.
-            is IrcEvent.TopicChanged -> chatRepository.setTopic(host, event.channel, ScrircEmoji.decode(event.topic))
-
-            // Сервер принял смену ника — обновляем наш текущий ник для хоста.
-            is IrcEvent.NickChanged -> if (event.isMe) _nicks.update { it + (host to event.newNick) }
-
-            // Сервер отклонил смену ника — фиксируем фактический (прежний/новый) ник.
-            is IrcEvent.NickRejected -> _nicks.update { it + (host to event.newNick) }
-
-            // NOTICE: серверные NOTICE (от самого сервера) не сохраняем, чтобы не
-            // засорять чаты служебным мусором. NOTICE в канал сохраняется только
-            // для уже существующего чата (createIfMissing = !isChannel), а личные
-            // NOTICE могут создать приватный диалог.
-            is IrcEvent.Notice -> {
-                val target = event.target ?: return
-                if (event.isServer) return
-                val isChannel = looksLikeChannel(target)
-                val own = event.sender.equals(me, ignoreCase = true)
-                chatRepository.recordMessage(
-                    server = host,
-                    target = target,
-                    sender = event.sender,
-                    text = ScrircEmoji.decode(event.text),
-                    kind = MessageKind.NOTICE,
-                    isPrivate = !isChannel,
-                    timestamp = event.timestamp,
-                    markUnread = !own && !isViewing(host, target),
-                    createIfMissing = !isChannel,
-                )
-            }
-
-            // Ошибка/числовой ответ сервера (например, «нет такого канала»).
-            is IrcEvent.ServerError -> {
-                // Errors about our own nick (unknown command etc.) are shown in the open chat;
-                // errors about a recipient/channel land in that conversation.
-                val viewing = _viewing.value?.takeIf { it.server == host }?.target
-                // Цель ошибки: явная цель (если это не наш собственный ник),
-                // иначе — открытый сейчас чат; если нет ни того, ни другого — игнор.
-                val rawTarget = event.target?.takeIf { it.isNotBlank() && !it.equals(me, ignoreCase = true) }
-                val target = rawTarget ?: viewing ?: return
-                chatRepository.recordMessage(
-                    server = host,
-                    target = target,
-                    sender = "",
-                    text = event.message,
-                    kind = MessageKind.NOTICE,
-                    isPrivate = !looksLikeChannel(target),
-                    timestamp = event.timestamp,
-                    // Если ошибка относится к открытому чату, не помечаем непрочитанным.
-                    markUnread = target != viewing,
-                    createIfMissing = false,
-                )
-            }
-
-            // Не удалось войти в канал: пишем причину как NOTICE в существующий
-            // (или созданный) чат без накрутки непрочитанных, затем удаляем чат,
-            // если он остался пустым (команда JOIN отклонена сервером).
-            is IrcEvent.JoinFailed -> {
-                chatRepository.recordMessage(
-                    server = host,
-                    target = event.channel,
-                    sender = "",
-                    text = event.reason,
-                    kind = MessageKind.NOTICE,
-                    isPrivate = false,
-                    timestamp = event.timestamp,
-                    markUnread = !isViewing(host, event.channel),
-                    createIfMissing = false,
-                )
-                chatRepository.removeIfEmpty(host, event.channel)
-            }
-
-            else -> Unit
         }
     }
 
@@ -545,9 +581,40 @@ class IrcSessionManager(
     suspend fun listChannels(host: String): List<ChannelListing>? =
         sessions[host]?.core?.listChannels()
 
-    /** Joins a channel by bare or prefixed name; returns the resolved channel or null if invalid. */
-    // Пробрасывает вызов в движок; null означает невалидное имя или отсутствие сессии.
-    suspend fun join(host: String, input: String): String? = sessions[host]?.core?.join(input)
+    /**
+     * Joins a channel by bare or prefixed name and atomically opens its conversation;
+     * returns the resolved channel or null if invalid.
+     *
+     * Выполняется под тем же conversationMutex, что и обработка событий: явный
+     * вход снимает «закрытую» метку и создаёт чат в БД до того, как придёт JOIN.
+     */
+    suspend fun join(host: String, input: String): String? = conversationMutex.withLock {
+        val resolved = sessions[host]?.core?.join(input) ?: return@withLock null
+        markConversationOpen(host, resolved)
+        chatRepository.openConversation(host, resolved, isPrivate = false)
+        resolved
+    }
+
+    /** Opens (or re-opens) a conversation in the DB, clearing any pending-close marker. */
+    suspend fun openConversation(host: String, target: String, isPrivate: Boolean) {
+        conversationMutex.withLock {
+            markConversationOpen(host, target)
+            chatRepository.openConversation(host, target, isPrivate)
+        }
+    }
+
+    /**
+     * Closes a chat on the user's behalf: leaves the channel (for public chats),
+     * removes the conversation and its history, and remembers the close so late
+     * engine events cannot recreate the chat.
+     */
+    suspend fun closeConversation(host: String, target: String, isPrivate: Boolean) {
+        conversationMutex.withLock {
+            markConversationClosed(host, target)
+            if (!isPrivate) runCatching { sessions[host]?.core?.leave(target) }
+            chatRepository.removeConversation(host, target)
+        }
+    }
 
     /**
      * Выходит из канала/диалога через движок.
@@ -589,16 +656,20 @@ class IrcSessionManager(
         // user's own channel messages invisible. Own echoes are dropped in handleEvent().
         val isPrivate = !looksLikeChannel(target)
         val settings = settingsState.value
-        chatRepository.recordMessage(
-            server = host,
-            target = target,
-            sender = myNick(host, settings),
-            text = clean,
-            kind = if (action) MessageKind.ACTION else MessageKind.TEXT,
-            isPrivate = isPrivate,
-            timestamp = System.currentTimeMillis(),
-            markUnread = false,
-        )
+        conversationMutex.withLock {
+            chatRepository.recordMessage(
+                server = host,
+                target = target,
+                sender = myNick(host, settings),
+                text = clean,
+                kind = if (action) MessageKind.ACTION else MessageKind.TEXT,
+                isPrivate = isPrivate,
+                timestamp = System.currentTimeMillis(),
+                markUnread = false,
+                // A channel chat is created by join/Joined only, never as a side effect of a send.
+                createIfMissing = isPrivate,
+            )
+        }
         return true
     }
 

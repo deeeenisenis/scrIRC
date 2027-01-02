@@ -2,13 +2,13 @@
 > Translate; ask an LLM to translate the sections you need together with the
 > code context.
 
-# scrIRC 0.4.0 — руководство по функциям и карта кода
+# scrIRC 0.4.1 — руководство по функциям и карта кода
 
 Этот документ отвечает на вопрос «что отвечает за эту штуку?» за несколько секунд.
 Сначала идёт **быстрый поиск** (таблица «видишь на экране → файл и символ»), затем —
 подробная карта экранов, фич, движка, хранения, тестов и сборки.
 
-- Версия приложения: `0.4.0` (`versionCode = 3`) — задаётся в `app/build.gradle.kts`,
+- Версия приложения: `0.4.1` (`versionCode = 4`) — задаётся в `app/build.gradle.kts`,
   в «О приложении» подставляется `BuildConfig.VERSION_NAME`.
 - Все пути ниже — от корня репозитория.
 - Исходники приложения: `app/src/main/kotlin/com/scrirc/app/`.
@@ -398,8 +398,8 @@ $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
 ```
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`. JDK 17+ (в Android Studio — JBR),
-compileSdk/targetSdk 37, minSdk 30. Версия — `app/build.gradle.kts` (`versionName = "0.4.0"`,
-`versionCode = 3`); `buildConfig = true` нужен для `BuildConfig.VERSION_NAME` в «О приложении».
+compileSdk/targetSdk 37, minSdk 30. Версия — `app/build.gradle.kts` (`versionName = "0.4.1"`,
+`versionCode = 4`); `buildConfig = true` нужен для `BuildConfig.VERSION_NAME` в «О приложении».
 Краткая анатомия экранов — в `docs/FEATURES.md`, история изменений — в `CHANGELOG.md`.
 
 | Тесты | Что проверяют |
