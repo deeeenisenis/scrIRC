@@ -1,8 +1,12 @@
-# scrIRC
+<p align="center">
+  <img src="irc-weave-icon.svg" alt="Логотип scrIRC" width="160">
+</p>
+
+<h1 align="center">scrIRC</h1>
 
 В этом проекте использовались LLM-модели.
 
-Упоминания sim(ple)IRC являются со внутреннем форке scrIRC, который был назад ребрендирован в scrIRC. Некоторые разработчки вышли в этом этапе. https://github.com/jhuckaby/simpleirc здесь не причем.
+Упоминания sim(ple)IRC относятся к внутреннему форку ранней версии scrIRC, который позже был переименован обратно в scrIRC. Некоторые разработчики ушли на этом этапе, но они тоже внесли свой вклад. И нет, sim(ple)IRC — это не https://github.com/jhuckaby/simpleirc.
 
 Мессенджер-клиент IRC для Android: Kotlin, Jetpack Compose, Material You.
 Работает на телефонах, планшетах и GoogleBook OS (адаптивная раскладка,

@@ -1,8 +1,12 @@
-# scrIRC (simIRC)
+<p align="center">
+  <img src="irc-weave-icon.svg" alt="scrIRC logo" width="160">
+</p>
 
-LLM models were used in this project. 
+<h1 align="center">scrIRC (simIRC)</h1>
 
-By sim(ple)IRC means internal fork of earlier version of scrIRC that was rebranded back to scrIRC. Some left when this happened, but they still did their part. And no, sim(ple)IRC doesn't mean https://github.com/jhuckaby/simpleirc
+LLM models were used in this project.
+
+By sim(ple)IRC we mean an internal fork of an earlier version of scrIRC that was later rebranded back to scrIRC. Some contributors left when this happened, but they still did their part. And no, sim(ple)IRC doesn't mean https://github.com/jhuckaby/simpleirc.
 
 An IRC messenger client for Android: Kotlin, Jetpack Compose, Material You.
 Runs on phones, tablets and GoogleBook OS (adaptive layout, keyboard/mouse and
