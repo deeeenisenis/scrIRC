@@ -17,7 +17,7 @@
     <string name="identity_nick_error">لا يمكن أن يكون اللقب فارغًا أو يحتوي على مسافات أو فواصل.</string>
 
     <string name="servers_title">ما الخوادم التي تريد إضافتها؟</string>
-    <string name="servers_subtitle">اختر الشبكات أو أدخل خادمك الخاص. يُختار المنفذ تلقائيًا: أولًا TLS 6697 ثم 6667.</string>
+    <string name="servers_subtitle">اختر شبكة أو أضف خادمًا. للاتصال بـ IRC عبر WebSocket، أدخل عنوان ws:// أو wss:// كاملًا.</string>
     <string name="server_custom_label">خادم مخصص</string>
     <string name="server_add">إضافة</string>
     <string name="server_remove">إزالة</string>
@@ -102,10 +102,10 @@
     <string name="probe_other">خطأ في الشبكة</string>
     <string name="add_server_title">إضافة خادم</string>
     <string name="server_host_label">عنوان الخادم</string>
-    <string name="server_host_hint">irc.example.org</string>
+    <string name="server_host_hint">irc.example.org or wss://irc.example.org/irc</string>
     <string name="server_password_label">كلمة المرور (اختياري)</string>
     <string name="server_password_hint">كلمة مرور الاتصال</string>
-    <string name="server_add_invalid">أدخل عنوان خادم صالحًا، مثل irc.example.org.</string>
+    <string name="server_add_invalid">أدخل عنوان خادم أو رابط WebSocket، مثل irc.example.org أو wss://irc.example.org/irc.</string>
     <string name="server_exists">هذا الخادم مضاف بالفعل.</string>
 
     <string name="dialog_cancel">إلغاء</string>

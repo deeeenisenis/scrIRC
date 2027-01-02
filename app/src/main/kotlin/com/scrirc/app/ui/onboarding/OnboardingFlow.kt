@@ -68,6 +68,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.scrirc.app.R
+import com.scrirc.app.data.HostFormat
 import com.scrirc.app.data.ThemeMode
 import com.scrirc.app.i18n.AppLanguage
 import com.scrirc.app.ui.common.SystemBarAppearance
@@ -311,7 +312,7 @@ private fun ServersPage(ui: OnboardingUiState, viewModel: OnboardingViewModel) {
         stringResource(R.string.server_rizon_host),
     )
     val customHosts = ui.servers.filter { it !in presetHosts }
-    val canAddCustom = OnboardingViewModel.normalizeHost(ui.customServerInput) != null
+    val canAddCustom = HostFormat.parseServerAddress(ui.customServerInput) != null
 
     SetupPage(
         ui = ui,
@@ -382,6 +383,7 @@ private fun ServersPage(ui: OnboardingUiState, viewModel: OnboardingViewModel) {
                 onValueChange = viewModel::updateCustomServerInput,
                 modifier = Modifier.weight(1f),
                 label = { Text(stringResource(R.string.server_custom_label)) },
+                placeholder = { Text(stringResource(R.string.server_host_hint)) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 keyboardOptions = KeyboardOptions(

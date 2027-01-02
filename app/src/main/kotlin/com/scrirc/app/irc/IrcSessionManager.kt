@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -306,10 +307,23 @@ class IrcSessionManager(
      */
     private suspend fun connectSession(session: Session, settings: AppSettings, manualEndpoint: Endpoint?) {
         val manual = settings.manualEndpoints[session.host]
-        val endpoint = manualEndpoint ?: manual?.let { Endpoint(session.host, it.port, it.tls) }
+        val endpoint = manualEndpoint
+            ?: manual?.let { Endpoint(session.host, it.port, it.tls) }
+            ?: settings.webSocketUrls[session.host]?.let(::webSocketEndpoint)
         val result = session.core.connect(profileFor(session.host, settings), endpoint)
         if (result is ConnectResult.NeedsManualEndpoint) {
             _probeProblems.update { it + (session.host to result.attempts) }
+        }
+
+        private fun webSocketEndpoint(url: String): Endpoint? {
+            val uri = runCatching { URI(url) }.getOrNull() ?: return null
+            val tls = uri.scheme.equals("wss", ignoreCase = true)
+            val port = when {
+                uri.port > 0 -> uri.port
+                tls -> 443
+                else -> 80
+            }
+            return uri.host?.let { Endpoint(it, port, tls, webSocketUrl = url) }
         }
     }
 

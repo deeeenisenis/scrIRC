@@ -83,6 +83,7 @@ data class OnboardingUiState(
     val realName: String = "",
     val nickError: Boolean = false,
     val servers: List<String> = emptyList(),
+    val webSocketUrls: Map<String, String> = emptyMap(),
     val customServerInput: String = "",
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
@@ -122,6 +123,7 @@ class OnboardingViewModel(
             nick = initialSettings.nick,
             realName = initialSettings.realName,
             servers = initialSettings.servers,
+            webSocketUrls = initialSettings.webSocketUrls,
             themeMode = initialSettings.themeMode,
             dynamicColor = initialSettings.dynamicColor,
         ),
@@ -228,12 +230,19 @@ class OnboardingViewModel(
      * списка серверов вызывает [persistServers].
      */
     fun addCustomServer() {
-        val host = normalizeHost(_ui.value.customServerInput) ?: return
+        val address = HostFormat.parseServerAddress(_ui.value.customServerInput) ?: return
+        val host = address.host
         _ui.update { state ->
             if (host in state.servers) {
                 state.copy(customServerInput = "")
             } else {
-                state.copy(servers = state.servers + host, customServerInput = "")
+                state.copy(
+                    servers = state.servers + host,
+                    webSocketUrls = state.webSocketUrls.toMutableMap().apply {
+                        if (address.webSocketUrl == null) remove(host) else put(host, address.webSocketUrl)
+                    },
+                    customServerInput = "",
+                )
             }
         }
         persistServers()
@@ -246,21 +255,24 @@ class OnboardingViewModel(
     fun toggleServer(host: String) {
         _ui.update { state ->
             val servers = if (host in state.servers) state.servers - host else state.servers + host
-            state.copy(servers = servers)
+            state.copy(
+                servers = servers,
+                webSocketUrls = if (host in servers) state.webSocketUrls else state.webSocketUrls - host,
+            )
         }
         persistServers()
     }
 
     /** Удаляет хост из выбранных серверов и сохраняет список. */
     fun removeServer(host: String) {
-        _ui.update { state -> state.copy(servers = state.servers - host) }
+        _ui.update { state -> state.copy(servers = state.servers - host, webSocketUrls = state.webSocketUrls - host) }
         persistServers()
     }
 
     /** Асинхронно сохраняет текущий список серверов в репозиторий. */
     private fun persistServers() {
-        val servers = _ui.value.servers
-        viewModelScope.launch { repository.saveServers(servers) }
+        val state = _ui.value
+        viewModelScope.launch { repository.saveServers(state.servers, state.webSocketUrls) }
     }
 
     /**

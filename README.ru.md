@@ -34,6 +34,12 @@ core.connect(ServerProfile(host = "irc.example.org", nick = "denis"))
 // без порта: сначала TLS 6697, затем обычный TCP 6667;
 // при неудаче — ConnectResult.NeedsManualEndpoint(attempts)
 
+// Или подключитесь к IRC-серверу через WebSocket:
+core.connect(
+  ServerProfile(host = "irc.example.org", nick = "denis"),
+  Endpoint("irc.example.org", 443, tls = true, webSocketUrl = "wss://irc.example.org/irc"),
+)
+
 core.join("ебланенко")            // → "#ебланенко" (или "&..." по CHANTYPES из 005)
 core.say("#ебланенко", "привет")  // санитизация CR/LF, разбиение длинных строк
 core.action("#ебланенко", "машет") // CTCP ACTION (/me)
@@ -53,6 +59,10 @@ core.disconnect()
   регистрации (464/465/466) и `disconnect()` реконнект отключают.
 - Тексты ошибок пробы структурированы (`ProbeProblem`), чтобы UI мог
   локализовать их через `strings.xml`.
+- Для IRC over WebSocket укажите полный URL `ws://` или `wss://`, включая путь
+  и query-параметры. Для `wss://` проверяются TLS-сертификат и имя хоста;
+  IRC-строки передаются в UTF-8 WebSocket text-сообщениях (legacy-кодировки
+  применяются только к обычному TCP/TLS).
 - Кодировка сообщений задаётся в `ServerProfile.charset` (по умолчанию UTF-8).
   KICL общается только в UTF-8, поэтому для других кодировок (Windows-1251,
   KOI8-R, CP866, ISO-8859-1) движок поднимает локальный `CharsetProxy`:
@@ -90,14 +100,14 @@ $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
    выбор хранится в SharedPreferences и читается в `attachBaseContext`.
 3. **Кто вы** — ник (валидация через `IrcNames.sanitizeNick`) и необязательное
    настоящее имя.
-4. **Серверы** — пресеты irc.386.su (работает в РФ), Libera.Chat, OFTC, Rizon и
-   свой хост (порт не вводится: движок сам пробует 6697/TLS → 6667).
+4. **Серверы** — пресеты irc.386.su (работает в РФ), Libera.Chat, OFTC, Rizon,
+   свой хост или полный URL `ws://` / `wss://` с путём и query-параметрами.
 5. **Оформление** — тема «как в системе / светлая / тёмная» и переключатель
    цветов обоев Material You (недоступен на Android 11).
 6. **Готово** — открывается мессенджер (см. ниже).
 
-Настройки хранятся в DataStore (`SettingsRepository`: профиль, серверы, ручные
-порт/TLS, пароли серверов, тема, динамические цвета, кодировка сообщений), строки — в
+Настройки хранятся в DataStore (`SettingsRepository`: профиль, серверы, URL
+WebSocket, ручные порт/TLS, пароли серверов, тема, динамические цвета, кодировка сообщений), строки — в
 `res/values` (русский, по умолчанию), `values-en`, `values-zh-rCN`, `values-de`,
 `values-ar`. Иконки — Material Icons Outlined из `material-design-icons-4.0.0`.
 

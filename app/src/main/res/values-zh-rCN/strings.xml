@@ -17,7 +17,7 @@
     <string name="identity_nick_error">昵称不能为空，也不能包含空格或逗号。</string>
 
     <string name="servers_title">要添加哪些服务器？</string>
-    <string name="servers_subtitle">选择网络或输入自己的服务器。端口会自动选择：先尝试 TLS 6697，再尝试 6667。</string>
+    <string name="servers_subtitle">选择网络或添加服务器。若使用 WebSocket 连接 IRC，请输入完整的 ws:// 或 wss:// URL。</string>
     <string name="server_custom_label">自定义服务器</string>
     <string name="server_add">添加</string>
     <string name="server_remove">移除</string>
@@ -102,10 +102,10 @@
     <string name="probe_other">网络错误</string>
     <string name="add_server_title">添加服务器</string>
     <string name="server_host_label">服务器地址</string>
-    <string name="server_host_hint">irc.example.org</string>
+    <string name="server_host_hint">irc.example.org or wss://irc.example.org/irc</string>
     <string name="server_password_label">密码（可选）</string>
     <string name="server_password_hint">连接密码</string>
-    <string name="server_add_invalid">请输入有效的服务器地址，例如 irc.example.org。</string>
+    <string name="server_add_invalid">请输入服务器地址或 WebSocket URL，例如 irc.example.org 或 wss://irc.example.org/irc。</string>
     <string name="server_exists">此服务器已添加。</string>
 
     <string name="dialog_cancel">取消</string>

@@ -350,10 +350,11 @@ class MessengerViewModel(
      * т.к. проверки синхронные.
      */
     fun addServer(input: String, password: String?, existing: Collection<String>): AddServerOutcome {
-        val host = HostFormat.normalizeHost(input) ?: return AddServerOutcome.INVALID
+        val address = HostFormat.parseServerAddress(input) ?: return AddServerOutcome.INVALID
+        val host = address.host
         if (host in existing) return AddServerOutcome.EXISTS
         val cleanPassword = password?.takeIf { it.isNotEmpty() }
-        viewModelScope.launch { settingsRepository.addServer(host, cleanPassword) }
+        viewModelScope.launch { settingsRepository.addServer(host, cleanPassword, address.webSocketUrl) }
         return AddServerOutcome.ADDED
     }
 

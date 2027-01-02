@@ -66,13 +66,17 @@ data class ChannelListing(
 
 /**
  * A concrete network endpoint. [tls] enables TLS (with SNI + certificate validation).
- * Русское описание: конкретный адрес подключения. [port] обычно 6697 (TLS)
- * или 6667 (plain); [tls] включает TLS с проверкой сертификата и hostname.
+ * Set [webSocketUrl] for an IRC-over-WebSocket endpoint; its scheme, path and
+ * query are used for the WebSocket upgrade.
+ * Русское описание: конкретный адрес подключения. Для WebSocket укажите
+ * полный [webSocketUrl], включая путь и query; TLS включается для `wss://`.
  */
 data class Endpoint(
     val host: String,
     val port: Int,
     val tls: Boolean,
+    /** Complete ws:// or wss:// IRC endpoint; null selects ordinary TCP/TLS. */
+    val webSocketUrl: String? = null,
 )
 
 /**

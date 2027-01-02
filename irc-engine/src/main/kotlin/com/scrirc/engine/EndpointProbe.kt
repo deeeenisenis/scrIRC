@@ -74,6 +74,16 @@ object EndpointProbe {
      * @return null при успехе, иначе лучший/последний результат ошибки.
      */
     fun probe(endpoint: Endpoint, timeoutMs: Int = DEFAULT_TIMEOUT_MS): ProbeAttempt? {
+        endpoint.webSocketUrl?.let { url ->
+            val target = IrcWebSocketTarget.parse(url)
+                ?: return ProbeAttempt(endpoint, ProbeProblem.OTHER, "invalid WebSocket URL")
+            return try {
+                openWebSocket(target, timeoutMs).socket.close()
+                null
+            } catch (e: Exception) {
+                attempt(endpoint, e)
+            }
+        }
         val addresses: List<InetAddress> = try {
             InetAddress.getAllByName(endpoint.host).toList()
         } catch (e: UnknownHostException) {

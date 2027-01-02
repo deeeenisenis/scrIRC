@@ -60,7 +60,8 @@ interface IrcCore {
      * смотрите в [state], доменные события — в [events].
      *
      * @param profile параметры сервера/ника/кодировки.
-     * @param endpoint явный эндпоинт в обход автоподбора (например, из UI).
+     * @param endpoint явный эндпоинт в обход автоподбора (например, из UI);
+     *   для IRC over WebSocket передайте полный `ws://`/`wss://` в Endpoint.
      * @return Started / NeedsManualEndpoint / Failed.
      */
     suspend fun connect(profile: ServerProfile, endpoint: Endpoint? = null): ConnectResult

@@ -85,6 +85,9 @@ class SettingsRepository(
                 nick = prefs[NICK].orEmpty(),
                 realName = prefs[REAL_NAME].orEmpty(),
                 servers = prefs[SERVERS].orEmpty().map { it.lowercase() }.sorted(),
+                webSocketUrls = prefs[WEB_SOCKET_URLS].orEmpty()
+                    .mapNotNull(::parseWebSocketUrl)
+                    .toMap(),
                 manualEndpoints = prefs[MANUAL_ENDPOINTS].orEmpty()
                     .mapNotNull(::parseManualEndpoint)
                     .toMap(),
@@ -128,10 +131,25 @@ class SettingsRepository(
      * endpoint'ы, пароли и «закреплённый» боковой чат серверов, которых больше
      * нет в списке.
      */
-    suspend fun saveServers(servers: Collection<String>) {
+    suspend fun saveServers(
+        servers: Collection<String>,
+        webSocketUrls: Map<String, String> = emptyMap(),
+    ) {
         val hosts = servers.map { it.lowercase() }.toSet()
+        val encodedUrls = withContext(Dispatchers.IO) {
+            webSocketUrls.mapNotNull { (rawHost, url) ->
+                val host = rawHost.lowercase()
+                val address = HostFormat.parseServerAddress(url)
+                if (host in hosts && address != null && address.host == host && address.webSocketUrl != null) {
+                    encodeWebSocketUrl(host, address.webSocketUrl)
+                } else {
+                    null
+                }
+            }.toSet()
+        }
         dataStore.edit { prefs ->
             prefs[SERVERS] = hosts
+            prefs[WEB_SOCKET_URLS] = encodedUrls
             pruneServerData(prefs, hosts)
         }
     }
@@ -144,7 +162,7 @@ class SettingsRepository(
      * (фильтрация по префиксу `"$host="`), чтобы в множестве была ровно одна
      * строка на хост.
      */
-    suspend fun addServer(host: String, password: String?) {
+    suspend fun addServer(host: String, password: String?, webSocketUrl: String? = null) {
         val cleanHost = host.lowercase()
         // Keystore encryption is blocking; do it off the caller's dispatcher.
         val encoded = if (!password.isNullOrEmpty()) {
@@ -152,9 +170,18 @@ class SettingsRepository(
         } else {
             null
         }
+        val encodedWebSocketUrl = webSocketUrl?.let {
+            withContext(Dispatchers.IO) { encodeWebSocketUrl(cleanHost, it) }
+        }
         dataStore.edit { prefs ->
             val hosts = prefs[SERVERS].orEmpty() + cleanHost
             prefs[SERVERS] = hosts
+            val urls = prefs[WEB_SOCKET_URLS].orEmpty()
+                .filterTo(mutableSetOf()) { !it.startsWith("$cleanHost=") }
+            if (encodedWebSocketUrl != null) {
+                urls += encodedWebSocketUrl
+            }
+            prefs[WEB_SOCKET_URLS] = urls
             if (encoded != null) {
                 val entries = prefs[PASSWORDS].orEmpty()
                     .filterTo(mutableSetOf()) { !it.startsWith("$cleanHost=") }
@@ -190,6 +217,9 @@ class SettingsRepository(
             entry.substringBefore('=') in hosts
         }
         prefs[PASSWORDS] = prefs[PASSWORDS].orEmpty().filterTo(mutableSetOf()) { entry ->
+            entry.substringBefore('=') in hosts
+        }
+        prefs[WEB_SOCKET_URLS] = prefs[WEB_SOCKET_URLS].orEmpty().filterTo(mutableSetOf()) { entry ->
             entry.substringBefore('=') in hosts
         }
         // The pinned side chat cannot outlive its server.
@@ -342,6 +372,22 @@ class SettingsRepository(
         return host to ManualEndpoint(port, tls)
     }
 
+    /** Decodes and validates a persisted full WebSocket URL for its normalized host key. */
+    private fun parseWebSocketUrl(entry: String): Pair<String, String>? {
+        val host = entry.substringBefore('=').lowercase().takeIf { it.isNotEmpty() } ?: return null
+        val encrypted = entry.substringAfter('=', "").takeIf { it.startsWith(ENCRYPTED_PREFIX) }
+            ?.removePrefix(ENCRYPTED_PREFIX) ?: return null
+        val url = runCatching {
+            String(passwordCipher.decrypt(encrypted), Charsets.UTF_8)
+        }.getOrNull() ?: return null
+        val address = HostFormat.parseServerAddress(url) ?: return null
+        if (address.host != host || address.webSocketUrl == null) return null
+        return host to address.webSocketUrl
+    }
+
+    private fun encodeWebSocketUrl(host: String, url: String): String =
+        "$host=$ENCRYPTED_PREFIX${passwordCipher.encrypt(url.toByteArray(Charsets.UTF_8))}"
+
     /**
      * Шифрует пароль сервера и сохраняет строку вида `"host=v1:<token>"`.
      *
@@ -434,6 +480,7 @@ class SettingsRepository(
         val NICK = stringPreferencesKey("nick")
         val REAL_NAME = stringPreferencesKey("real_name")
         val SERVERS = stringSetPreferencesKey("servers")
+        val WEB_SOCKET_URLS = stringSetPreferencesKey("websocket_urls")
         val MANUAL_ENDPOINTS = stringSetPreferencesKey("manual_endpoints")
         val PASSWORDS = stringSetPreferencesKey("server_passwords")
         val THEME_MODE = stringPreferencesKey("theme_mode")

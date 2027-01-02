@@ -38,7 +38,7 @@
 
     <!-- Онбординг: серверы -->
     <string name="servers_title">Какие серверы добавить?</string>
-    <string name="servers_subtitle">Выберите сети или укажите свой сервер. Порт подберётся автоматически: сначала TLS 6697, затем 6667.</string>
+    <string name="servers_subtitle">Выберите сеть или укажите сервер. Для IRC over WebSocket введите полный URL ws:// или wss://.</string>
     <string name="server_386_name" translatable="false">irc.386.su</string>
     <string name="server_386_host" translatable="false">irc.386.su</string>
     <string name="server_libera_name" translatable="false">Libera.Chat</string>
@@ -137,10 +137,10 @@
     <string name="probe_other">ошибка сети</string>
     <string name="add_server_title">Добавить сервер</string>
     <string name="server_host_label">Адрес сервера</string>
-    <string name="server_host_hint">irc.example.org</string>
+    <string name="server_host_hint">irc.example.org or wss://irc.example.org/irc</string>
     <string name="server_password_label">Пароль (необязательно)</string>
     <string name="server_password_hint">Пароль для подключения</string>
-    <string name="server_add_invalid">Введите корректный адрес сервера, например irc.example.org.</string>
+    <string name="server_add_invalid">Введите адрес сервера или WebSocket URL, например irc.example.org или wss://irc.example.org/irc.</string>
     <string name="server_exists">Этот сервер уже добавлен.</string>
 
     <!-- Мессенджер: настройки -->

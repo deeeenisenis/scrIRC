@@ -59,6 +59,19 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun webSocketServerUrlPersistsAndIsRemovedWithServer() = runBlocking {
+        val url = "wss://chat.example/irc?token=a%2Fb"
+        repo.addServer("chat.example", null, url)
+        val stored = dataStore.data.first()[WEB_SOCKET_URLS].orEmpty().single()
+        assertTrue(stored.startsWith("chat.example=v1:"))
+        assertFalse(stored.contains("token="))
+        assertEquals(mapOf("chat.example" to url), repo.settings.first().webSocketUrls)
+
+        repo.removeServer("chat.example")
+        assertTrue(repo.settings.first().webSocketUrls.isEmpty())
+    }
+
+    @Test
     fun legacyBase64EntriesAreMigratedAndStillReadableBeforeMigration() = runBlocking {
         val key = stringSetPreferencesKey("server_passwords")
         dataStore.edit { prefs ->
@@ -116,5 +129,6 @@ class SettingsRepositoryTest {
 
     private companion object {
         val PASSWORDS = stringSetPreferencesKey("server_passwords")
+        val WEB_SOCKET_URLS = stringSetPreferencesKey("websocket_urls")
     }
 }

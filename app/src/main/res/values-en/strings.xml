@@ -17,7 +17,7 @@
     <string name="identity_nick_error">A nickname can\'t be empty or contain spaces or commas.</string>
 
     <string name="servers_title">Which servers should we add?</string>
-    <string name="servers_subtitle">Pick networks or enter your own server. The port is chosen automatically: TLS 6697 first, then 6667.</string>
+    <string name="servers_subtitle">Pick a network or add a server. For IRC over WebSocket, enter the full ws:// or wss:// URL.</string>
     <string name="server_custom_label">Custom server</string>
     <string name="server_add">Add</string>
     <string name="server_remove">Remove</string>
@@ -102,10 +102,10 @@
     <string name="probe_other">network error</string>
     <string name="add_server_title">Add server</string>
     <string name="server_host_label">Server address</string>
-    <string name="server_host_hint">irc.example.org</string>
+    <string name="server_host_hint">irc.example.org or wss://irc.example.org/irc</string>
     <string name="server_password_label">Password (optional)</string>
     <string name="server_password_hint">Password for connecting</string>
-    <string name="server_add_invalid">Enter a valid server address, e.g. irc.example.org.</string>
+    <string name="server_add_invalid">Enter a server address or WebSocket URL, e.g. irc.example.org or wss://irc.example.org/irc.</string>
     <string name="server_exists">This server is already added.</string>
 
     <string name="dialog_cancel">Cancel</string>

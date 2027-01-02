@@ -36,6 +36,12 @@ core.connect(ServerProfile(host = "irc.example.org", nick = "denis"))
 // no port: first TLS 6697, then plain TCP 6667;
 // if both fail — ConnectResult.NeedsManualEndpoint(attempts)
 
+// Or connect to an IRC-over-WebSocket endpoint:
+core.connect(
+  ServerProfile(host = "irc.example.org", nick = "denis"),
+  Endpoint("irc.example.org", 443, tls = true, webSocketUrl = "wss://irc.example.org/irc"),
+)
+
 core.join("channel")               // → "#channel" (or "&..." per CHANTYPES from 005)
 core.say("#channel", "hello")      // CR/LF sanitisation, long-line splitting
 core.action("#channel", "waves")   // CTCP ACTION (/me)
@@ -55,6 +61,10 @@ core.disconnect()
   errors (464/465/466) and `disconnect()` disable reconnecting.
 - Probe errors are structured (`ProbeProblem`) so the UI can localise them via
   `strings.xml`.
+- Add a full `ws://` or `wss://` URL, including its path and query, to connect
+  to an IRC-over-WebSocket endpoint. `wss://` validates the TLS certificate
+  and hostname; IRC lines are carried as UTF-8 WebSocket text messages (legacy
+  wire encodings apply only to raw TCP/TLS connections).
 - Message encoding is set in `ServerProfile.charset` (UTF-8 by default). KICL
   only speaks UTF-8, so for legacy encodings (Windows-1251, KOI8-R, CP866,
   ISO-8859-1) the engine starts a local `CharsetProxy`: KICL connects to a
@@ -98,14 +108,13 @@ Implemented in `:app` (`ui/onboarding`, `MainActivity`):
 3. **Who are you** — nick (validated via `IrcNames.sanitizeNick`) and optional
    real name.
 4. **Servers** — presets: `irc.386.su` (works in Russia), Libera.Chat, OFTC,
-   Rizon, plus a custom host (no port field: the engine probes 6697/TLS → 6667
-   automatically).
+   Rizon, plus a custom host or full `ws://` / `wss://` URL (with path and query).
 5. **Appearance** — theme (system / light / dark) and Material You wallpaper
    colors toggle (unavailable on Android 11).
 6. **Done** — opens the messenger (see below).
 
 Settings are stored in DataStore (`SettingsRepository`: profile, servers,
-manual port/TLS, server passwords, theme, dynamic colors, message encoding);
+WebSocket URLs, manual port/TLS, server passwords, theme, dynamic colors, message encoding);
 UI strings live in `res/values` (Russian, default), `values-en`,
 `values-zh-rCN`, `values-de`, `values-ar`. Icons come from Material Icons
 Outlined (`material-design-icons-4.0.0`).

@@ -1,5 +1,6 @@
 package com.scrirc.app.ui.onboarding
 
+import com.scrirc.app.data.HostFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -35,5 +36,17 @@ class OnboardingLogicTest {
         assertNull(OnboardingViewModel.normalizeHost("bad host"))
         assertNull(OnboardingViewModel.normalizeHost("-bad.org"))
         assertNull(OnboardingViewModel.normalizeHost("a..b"))
+    }
+
+    @Test
+    fun parsesFullWebSocketAddressAndRejectsUnsafeUrls() {
+        assertEquals(
+            "wss://irc.example.org:8443/irc?token=a%2Fb",
+            HostFormat.parseServerAddress("WSS://IRC.example.org:8443/irc?token=a%2Fb")?.webSocketUrl,
+        )
+        assertEquals("irc.example.org", HostFormat.parseServerAddress("wss://irc.example.org/irc")?.host)
+        assertNull(HostFormat.parseServerAddress("wss://user@irc.example.org/irc"))
+        assertNull(HostFormat.parseServerAddress("ftp://irc.example.org/irc"))
+        assertNull(HostFormat.parseServerAddress("wss://irc.example.org:70000/irc"))
     }
 }

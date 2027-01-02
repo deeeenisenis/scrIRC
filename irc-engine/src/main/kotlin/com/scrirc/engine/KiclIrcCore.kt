@@ -63,6 +63,7 @@ import org.kitteh.irc.client.library.event.user.PrivateNoticeEvent
 import org.kitteh.irc.client.library.event.user.ServerNoticeEvent
 import org.kitteh.irc.client.library.event.user.UserNickChangeEvent
 import org.kitteh.irc.client.library.event.user.UserQuitEvent
+import java.io.Closeable
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -127,7 +128,7 @@ class KiclIrcCore(
     // Текущее «поколение» клиента/прокси/профиля/эндпоинта. Все поля volatile,
     // т.к. читаются из потоков KICL/планировщика/coroutines без общего lock.
     @Volatile private var currentClient: Client? = null
-    @Volatile private var currentProxy: CharsetProxy? = null
+    @Volatile private var currentProxy: Closeable? = null
     @Volatile private var currentProfile: ServerProfile? = null
     @Volatile private var currentEndpoint: Endpoint? = null
     // Флаг, что окончательный обрыв уже доложен событием ConnectionLost(false)
@@ -244,6 +245,9 @@ class KiclIrcCore(
             }
         }
         if (chosen == null) {
+            if (endpoint?.webSocketUrl != null) {
+                return fail(attempts.lastOrNull()?.detail ?: "WebSocket endpoint is unavailable")
+            }
             _state.value = ConnectionState.Failed(attempts = attempts, detail = null, needsEndpoint = true)
             return ConnectResult.NeedsManualEndpoint(attempts)
         }
@@ -251,11 +255,23 @@ class KiclIrcCore(
         val target = chosen
         // KICL's Netty pipeline always speaks UTF-8. For any other wire charset,
         // put a small loopback transcoding relay between KICL and the real server.
-        val proxy: CharsetProxy?
+        val proxy: Closeable?
         val clientHost: String
         val clientPort: Int
         val clientSecurity: Client.Builder.Server.SecurityType
-        if (clean.autoEncoding || clean.charset != StandardCharsets.UTF_8) {
+        if (target.webSocketUrl != null) {
+            val webSocketProxy = try {
+                // WebSocket text messages are UTF-8 by definition; legacy wire
+                // encodings and per-line autodetection only apply to raw TCP.
+                IrcWebSocketProxy(target, StandardCharsets.UTF_8, autoDetect = false)
+            } catch (e: Exception) {
+                return fail(describe(e) ?: "WebSocket relay failed")
+            }
+            proxy = webSocketProxy
+            clientHost = "127.0.0.1"
+            clientPort = webSocketProxy.localPort
+            clientSecurity = Client.Builder.Server.SecurityType.INSECURE
+        } else if (clean.autoEncoding || clean.charset != StandardCharsets.UTF_8) {
             proxy = try {
                 CharsetProxy(target, clean.charset, autoDetect = clean.autoEncoding)
             } catch (e: Exception) {
