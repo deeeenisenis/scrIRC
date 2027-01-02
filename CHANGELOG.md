@@ -26,6 +26,10 @@ releases require a real release keystore.
   keystore and fail fast when `RELEASE_KEYSTORE_*` is missing. The release
   workflow refuses to publish a debug-signed APK as a stable release, verifies
   the certificate with `apksigner`, and supports pre-release tags (`v*-*`).
+- **Release workflow injection**: release metadata (tag/version/flags) is
+  validated against a strict allowlist and passed to shell steps through `env`
+  variables instead of `${{ }}` string interpolation, so a crafted tag cannot
+  inject commands into the release job.
 - **CharsetProxy DoS**: relayed IRC lines are capped at 16 KiB; an oversized
   line closes the loopback connection instead of buffering without bound.
 
